@@ -1,7 +1,7 @@
 # 租户后台 Admin UI 全量对照测试计划
 
-> 状态：**执行中**（2026-11-05 用户确认「开始」；纠偏：侧栏逐叶；**同日补：全面覆盖策略 §1.1，迁移规范硬约束**）  
-> 入口：`@@X` → `@@QA`（Playwright 优先）→ 缺陷回流 `@@FE` / `@@BE` → 本地 commit → `@@TL` 放行  
+> 状态：**执行中**；**双屏深挖全量规划待审** → [`admin-ui-dual-deep-playbook.md`](admin-ui-dual-deep-playbook.md)  
+> 入口：`@@X` → `@@QA`（Playwright dual 优先）→ 缺陷回流 `@@FE` / `@@BE` → 本地 commit → `@@TL` 放行  
 > 配套：[`admin-frontend-migration.md`](admin-frontend-migration.md)（**迁移五原则 + §5.3**）· roadmap · continue · conflicts · checklist-draft  
 > **旧站对照**：`https://chn.win159.com`，账号 `tzen01`（密码仅 `.env.e2e.local`）  
 > **新壳对照**：`http://localhost:8888` + Host.Admin `:5005`，账号 `SimpX.Net`
@@ -282,9 +282,9 @@ L0 批量侧栏扫只作可达摸底，**不算**本档「已验收」。
 
 下一动作：
 
-1. **双屏深挖（当前）**：会员列表 dual L1–L2 → 修差 → 再下一叶（会员分组…）  
-2. 出款谷歌 / 彩金兑换：同步 SysMenu 或角色授权后复测  
-3. 资金叶补 L3 写场景（加款/入款审核等，要状态证据）  
+1. **等用户审核** [`admin-ui-dual-deep-playbook.md`](admin-ui-dual-deep-playbook.md)；通过后按 W1→W10 不间断双屏深挖  
+2. 出款谷歌 / 彩金兑换：W4/W8 前菜单同步  
+3. 资金叶 L3 状态证据按 playbook §5  
 
 ---
 
