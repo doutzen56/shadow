@@ -24,8 +24,7 @@ future_modules:
   - 自动化协作配置
   - 隔离工作区与并行执行
 
-# 正式成员注册的唯一来源。domain / decision_scope / escalation_to 目前只给人和 Agent 读，
-# 没有脚本解析；tools/rag_index.py 的角色常量要手工同步（见 active-rules.yaml 的 checks）。
+# 正式成员注册的唯一来源。domain / decision_scope / escalation_to 目前只给人和 Agent 读。
 members:
   - id: X-01
     tag: "@@X"
@@ -87,7 +86,7 @@ tag_map:
   "@@QA": QA-01
   "@@DEVOPS": DEVOPS-01
 
-# 只是参考顺序，不是每个任务都走全链路；实际链路按 config/rag-x-routing.yaml 的 role_chain 和流程评分裁剪。
+# 只是参考顺序，不是每个任务都走全链路；实际按 simpx-core / orchestrator 的流程评分裁剪。
 default_collaboration_order:
   - "@@X"
   - "@@TL"

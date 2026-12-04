@@ -1,6 +1,6 @@
 # 后台任务与异步处理
 
-<!-- 由 tools/rag_index.py 生成，下次导入会覆盖；要改职责说明，改脚本里 PROJECTS 的分组定义。 -->
+<!-- 代码摘要定位卡；行为结论须回读当前源码。 -->
 
 - project_id: `hx-matching`
 - summary_group: `background-jobs`
@@ -79,11 +79,9 @@
 - `HX.Matching.Tasks/TaskScheduler/Job_WithdrawalDelayOrder.cs`：符号 `Job_WithdrawalDelayOrder, Execute, Run`；风险 `async, callback, funds, mq, order-state, retry`
 - `HX.Matching.Tasks/TaskScheduler/Job_WithdrawalMantissa.cs`：符号 `Job_WithdrawalMantissa, Execute, Run`；风险 `async, callback, funds, mq, order-state, retry`
 - `HX.Matching.Tasks/TaskScheduler/Job_WithdrawalTimeOut.cs`：符号 `Job_WithdrawalTimeOut, Execute, Run`；风险 `async, callback, funds, mq, order-state, retry`
-- 还有 24 个文件只写入 SQLite 控制面；本会话没用 `tools/rag_index.py search` 或 SQL 查过时，不能当作已读取。
 
 ## 跳过项
 
-- pruned_directory 4 项、sensitive_file 2 项；明细只写入 `rag/init-reports/20261018T093230Z-project-hx-matching.json`。
 
 ## 使用约束
 

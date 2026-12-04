@@ -1,6 +1,6 @@
 # 平台与商户后台宿主
 
-<!-- 由 tools/rag_index.py 生成，下次导入会覆盖；要改职责说明，改脚本里 PROJECTS 的分组定义。 -->
+<!-- 代码摘要定位卡；行为结论须回读当前源码。 -->
 
 - project_id: `hx-matching`
 - summary_group: `platform-hosts`
@@ -81,11 +81,9 @@
 - `HX.Matching.AdminV2.WebApi/Controllers/Hx/HxMerchantUserWithdrawalController.cs`：符号 `HxMerchantUserWithdrawalController, List, Export, QueryExport, Download`；风险 `funds, login, permission, user-data`
 - `HX.Matching.AdminV2.WebApi/Controllers/Hx/HxOrderRechargeController.cs`：符号 `HxOrderRechargeController, List, Labels, Info, Log, Payment, Certificate, Callback`；风险 `funds, login, order-state, permission, user-data`
 - `HX.Matching.AdminV2.WebApi/Controllers/Hx/HxOrderWithdrawalController.cs`：符号 `HxOrderWithdrawalController, List, PriorityList, TgPostList, Info, Log, Payment, Callback`；风险 `funds, login, order-state, permission, user-data`
-- 还有 283 个文件只写入 SQLite 控制面；本会话没用 `tools/rag_index.py search` 或 SQL 查过时，不能当作已读取。
 
 ## 跳过项
 
-- pruned_directory 6 项、sensitive_file 6 项；明细只写入 `rag/init-reports/20261018T093230Z-project-hx-matching.json`。
 
 ## 使用约束
 

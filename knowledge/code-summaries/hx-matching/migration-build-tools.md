@@ -1,6 +1,6 @@
 # 迁移与构建工具
 
-<!-- 由 tools/rag_index.py 生成，下次导入会覆盖；要改职责说明，改脚本里 PROJECTS 的分组定义。 -->
+<!-- 代码摘要定位卡；行为结论须回读当前源码。 -->
 
 - project_id: `hx-matching`
 - summary_group: `migration-build-tools`
@@ -41,7 +41,6 @@ ES 迁移、构建辅助和工程工具入口。
 
 ## 跳过项
 
-- pruned_directory 4 项、sensitive_file 2 项；明细只写入 `rag/init-reports/20261018T093230Z-project-hx-matching.json`。
 
 ## 使用约束
 

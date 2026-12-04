@@ -1,6 +1,6 @@
 # 渠道与第三方集成
 
-<!-- 由 tools/rag_index.py 生成，下次导入会覆盖；要改职责说明，改脚本里 PROJECTS 的分组定义。 -->
+<!-- 代码摘要定位卡；行为结论须回读当前源码。 -->
 
 - project_id: `hx-matching`
 - summary_group: `channels-integrations`
@@ -77,11 +77,9 @@
 - `HX.Matching.Channels/Contracts/RechargeOrderQueryResult.cs`：符号 `RechargeOrderQueryResult`；风险 `callback, funds, gateway, order-state, retry`
 - `HX.Matching.Channels/Contracts/Withdraw/ChannelWithdrawOrderResponse.cs`：符号 `ChannelWithdrawOrderResponse`；风险 `callback, funds, gateway, order-state, retry`
 - `HX.Matching.Channels/Contracts/WithdrawOrderQueryResult.cs`：符号 `WithdrawOrderQueryResult`；风险 `callback, funds, gateway, order-state, retry`
-- 还有 122 个文件只写入 SQLite 控制面；本会话没用 `tools/rag_index.py search` 或 SQL 查过时，不能当作已读取。
 
 ## 跳过项
 
-- pruned_directory 2 项；明细只写入 `rag/init-reports/20261018T093230Z-project-hx-matching.json`。
 
 ## 使用约束
 

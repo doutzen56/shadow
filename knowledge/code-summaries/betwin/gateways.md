@@ -1,6 +1,6 @@
 # 第三方网关
 
-<!-- 由 tools/rag_index.py 生成，下次导入会覆盖；要改职责说明，改脚本里 PROJECTS 的分组定义。 -->
+<!-- 代码摘要定位卡；行为结论须回读当前源码。 -->
 
 - project_id: `betwin`
 - summary_group: `gateways`
@@ -85,11 +85,9 @@
 - `Library/GateWay/BetWin.Gateway.Withdraw/CallBackSign/SHA256Standard.cs`：符号 `SHA256Standard, Check`；风险 `callback, funds, gateway, idempotency`
 - `Library/GateWay/BetWin.Gateway.Withdraw/CallBackSign/UrlSHA256S.cs`：符号 `UrlSHA256, Check`；风险 `callback, funds, gateway, idempotency`
 - `Library/GateWay/BetWin.Gateway.Withdraw/Model/CallbackCheckSetting.cs`：符号 `CallbackCheckSetting`；风险 `callback, funds, gateway, idempotency`
-- 还有 475 个文件只写入 SQLite 控制面；本会话没用 `tools/rag_index.py search` 或 SQL 查过时，不能当作已读取。
 
 ## 跳过项
 
-- pruned_directory 5 项、sensitive_file 6 项；明细只写入 `rag/init-reports/20261026T051855Z-project-betwin.json`。
 
 ## 使用约束
 

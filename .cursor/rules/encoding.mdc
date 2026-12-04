@@ -1,55 +1,44 @@
 ---
-description: 写文件、写数据、调任何脚本/外部工具时，读写编码统一 UTF-8（无 BOM）；写完必自检
+description: 读写统一 UTF-8 无 BOM；优先编辑器写文件；落盘后自检
 alwaysApply: true
 ---
 
-# 读写编码硬规则
+# 读写编码
 
-来源：用户 2026-10-03「记住：」；2026-10-21「记住：写文件写数据写任何东西，调用任何脚本任何语言等外部工具，读写编码统一 utf-8」；2026-10-22「只改规则」加强禁止项与写完自检。
+适用范围：Agent 写文件/数据/SQL/测试输出，以及用任何脚本或外部工具做读写（不限 Markdown）。
 
-适用范围：Agent 写文件、写数据、写种子/SQL/测试输出、调用 Python / PowerShell / .NET / Node / shell 等任何外部工具做读写时，一律按本规则，不只限于 Markdown 文档。
+## 标准
 
-## 统一标准
+- 统一 **UTF-8（无 BOM）**；禁止靠系统默认编码；禁止落盘 UTF-16 或夹空字节 `00`。
+- **终端乱码 ≠ 文件坏了**：没有文件头/字节证据，禁止「为修乱码」整文件重写。
 
-- 读写编码统一 **UTF-8（不带 BOM）**。
-- 禁止依赖系统默认编码（Windows 上常见 ANSI / UTF-16 LE）。
-- 禁止用会写进 UTF-16 或空字节（NUL）的方式落盘。
-- **终端显示乱码 ≠ 文件编码错误**：未用文件头/字节证明异常前，禁止「为修乱码」重写文件。
+## 怎么写
 
-## 写文件优先级（必须按序）
-
-1. **优先**用编辑器自带的写文件 / 补丁工具（Write、StrReplace 等），不要为了改几行去走 Shell 重定向。
-2. 必须用脚本写时，**显式**指定 UTF-8 无 BOM：
+1. **优先**用编辑器写文件工具（Write / StrReplace），少用 Shell 重定向。
+2. 必须用脚本时显式无 BOM UTF-8：
    - Python：`open(path, "w", encoding="utf-8", newline="\n")`
    - PowerShell：`[IO.File]::WriteAllText(path, text, [Text.UTF8Encoding]::new($false))`
    - .NET：`File.WriteAllText(path, text, new UTF8Encoding(false))`
    - Node：`fs.writeFileSync(path, text, "utf8")`
-3. 往数据库写中文时，SQL 文本本身也要是 UTF-8 源文件；易被终端弄坏的中文，优先用 `NCHAR(0x....)` 或参数化写入。
+3. 库里的中文：SQL 源文件也要 UTF-8；易被终端弄坏时用参数化或 `NCHAR(0x…)`。
 
-## 禁止项（写源码 / 含中文内容时）
+## 禁止
 
-- 禁止 Windows PowerShell 5 默认的 `Set-Content` / `Out-File` / `>` / `>>` 写含中文的源码、文档、SQL、测试（常变成 ANSI 或 UTF-16 LE）。
-- 禁止落盘 UTF-16（文件头 `FF FE` / `FE FF`，或 ASCII 字符后夹空字节 NUL）。
-- 禁止写入 UTF-8 BOM（文件头 `EF BB BF`）作为新文件或改写后的常规结果；读旧文件若带 BOM，用 `utf-8-sig` 读入后按无 BOM 写回。
-- 禁止不指定 encoding 就读写后「原样」再写回（系统默认解码会把中文弄坏）。
-- 禁止在未确认文件头异常时，仅因控制台打印难看就整文件重写。
+- PowerShell 5 默认 `Set-Content` / `Out-File` / `>` / `>>` 写含中文内容（易变 ANSI / UTF-16）。
+- 新文件或改写结果带 UTF-8 BOM（`EF BB BF`）；旧文件有 BOM → `utf-8-sig` 读入后无 BOM 写回。
+- 不指定 encoding 就读改再写回。
 
-## 读
+## 怎么读
 
-- 不管用 Python、PowerShell 还是别的脚本读，都要显式按 UTF-8，不靠系统默认：
-  - Python：`open(path, encoding="utf-8")`（可能带 BOM 时用 `utf-8-sig`）
-  - PowerShell：需要看中文输出时先 `[Console]::OutputEncoding = [Text.Encoding]::UTF8`，再 `Get-Content -Encoding UTF8 path`
-  - .NET：`File.ReadAllText(path, Encoding.UTF8)`
-- 读出来是乱码或被判成二进制时，**先查编码和文件头**，不要带着乱码继续改、继续跑。
+显式 UTF-8：Python `encoding="utf-8"`（可能有 BOM 用 `utf-8-sig`）；PowerShell 先设控制台 UTF-8 再用 `-Encoding UTF8`；.NET `Encoding.UTF8`。乱码先查编码/文件头，再改内容。
 
-## 写完必自检（每次落盘后）
+## 落盘自检（必做）
 
-对本次新建或改写的文本文件（尤其含中文的 `.cs` / `.md` / `.sql` / `.yaml` / 测试），落盘后必须核对，不合格先修编码再继续业务：
+新建或改写的文本（尤其含中文的 `.cs` / `.md` / `.sql` / `.yaml` / 测试）：
 
-1. 文件头不是 `FF FE` / `FE FF`（UTF-16）。
-2. 文件头不是 `EF BB BF`（UTF-8 BOM）；若是，去掉 BOM 再写回。
-3. 正文（尤其前几百字节的 ASCII 区）没有异常空字节 `00`。
-4. 用 UTF-8 解码后，预期中文能读出（如注释里的「租户」「谷歌」），没有 `\uFFFD` 替换字，也没有大片 `?`。
-5. 自检可用（示例）：用 Python `open(path, "rb")` 看文件头，再用 `encoding="utf-8"` 读正文抽查中文；不要只看 PowerShell 控制台打印是否好看。
+1. 头不是 `FF FE` / `FE FF`（UTF-16）。
+2. 头不是 `EF BB BF`（BOM）；有则去掉再写。
+3. 正文前段无异常 `00`。
+4. UTF-8 解码后中文可读，无 `\uFFFD`、无大片 `?`。
 
-缺自检或自检失败仍宣称「已写好 / 中文正常」，视为未完成。
+缺自检或自检失败仍称「已写好 / 中文正常」→ **未完成**。

@@ -5,7 +5,7 @@ storage_layers:
   - name: raw
     description: 任务原始信息层（实现、验证、问题、修复）
     path: knowledge/raw
-    write_policy: "@@TL 判断要留原始记录时写入，见 config/rag-growth.yaml 的 write_policy.raw"
+    write_policy: "@@TL 判断要留原始记录时写入"
   - name: candidate
     description: 候选模式层（结构化提炼，待 @@TL 判断入库）
     path: knowledge/candidates
@@ -22,11 +22,11 @@ storage_layers:
   - name: code_summaries
     description: 业务代码摘要层（路径、符号、契约、依赖和风险标签）
     path: knowledge/code-summaries
-    write_policy: 项目导入或代码变更后增量生成
+    write_policy: 项目接入或代码变更后按需维护
   - name: archive
     description: 过期、驳回、合并后的知识层
     path: knowledge/archive
-    write_policy: 周审、自动修复或人工确认后归档
+    write_policy: 周审或人工确认后归档
 
 pattern_card_required_fields:
   - pattern_id
@@ -64,7 +64,7 @@ knowledge_metadata:
   lifecycle_status:
     meaning: 知识条目走到了哪一步
     values: [raw, candidate, confirmed, deprecated, rejected]
-    source: config/rag-growth.yaml 的 states
+    source: 本文件 knowledge_metadata.lifecycle_status.values
   maturity:
     meaning: 模式本身被验证到什么程度，和 lifecycle_status 是两回事
     values: [draft, validating, validated]
@@ -72,7 +72,6 @@ knowledge_metadata:
     meaning: 谁按证据确认入库；"@@TL" 或 user；规则生效前入库、来源不明的写“未记录”
   user_reviewed:
     meaning: 用户周审是否看过；@@TL 直接入库的先写 false
-  index_status_note: rag/index/core.db 与 rag/index/projects/<id>.db 里 source、chunk、symbol 的 lifecycle_status 是索引状态（active、stale、missing 等，见 rag-data-model.yaml 的 status_values），不是知识生命周期。
 
 pattern_domains:
   - search
@@ -99,10 +98,11 @@ execution_rules:
   - 知识主体必须先写抽象层（能力/契约/状态机/策略点）
   - 代码内容仅作为证据引用，禁止整文件复制
   - 必须明确核心功能不变量，确保可跨项目复写同等核心能力
-  - RAG 命中不得覆盖 active_rules、当前源码、项目档案和用户当前要求
+  - 知识条目不得覆盖 active_rules、当前源码、项目档案和用户当前要求
   - 代码摘要只能作为定位锚点，行为结论必须回读当前源码
+  - 查阅知识时按路径和 indexes/ 定位，禁止全库一次加载
 
-retrieval_policy:
+lookup_policy:
   strategy: index_first_then_top_k
   max_patterns_per_query: 3
   max_rounds_per_query: 2

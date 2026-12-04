@@ -4,7 +4,7 @@
 
 - 从项目维度查看已沉淀模式。
 - 用于快速判断“该项目有哪些可直接复用资产”。
-- RAG 导入时同时查看 `summary_manifest`，按项目隔离代码摘要。
+- 需要代码定位时查看 `summary_manifest`，按项目隔离代码摘要。
 
 ## 项目列表
 
@@ -48,23 +48,4 @@
     - INC-2026-10-18-betwin-recharge-callback-swallow
     - INC-2026-10-18-betwin-withdraw-fail-back-to-wait
     - INC-2026-10-18-betwin-api-cert-unauth
-  - decisions:
-    - knowledge/decisions/2026/ADR-2026-10-30-betwin-migrate-naming.md
-    - knowledge/decisions/2026/ADR-2026-10-30-betwin-migrate-io-parity.md
-    - knowledge/decisions/2026/ADR-2026-10-31-betwin-admin-ui-ops-parity.md
-    - knowledge/decisions/2026/ADR-2026-11-01-betwin-migrate-http-caller.md
-    - knowledge/decisions/2026/ADR-2026-11-01-betwin-migrate-layering.md
-- simpx-net:
-  - simpx_path: `projects/examples/simpx-net`
-  - summary_manifest: `knowledge/code-summaries/simpx-net/manifest.yaml`
-  - deep_cards: `knowledge/code-summaries/simpx-net/cards/`
-  - patterns: []
-  - decisions:
-    - knowledge/decisions/2026/ADR-2026-10-27-simpx-net-tenant-db-and-furion-first.md
-    - knowledge/decisions/2026/ADR-2026-10-28-simpx-net-tenant-host-and-superadmin.md
-    - knowledge/decisions/2026/ADR-2026-10-30-betwin-migrate-naming.md
-    - knowledge/decisions/2026/ADR-2026-10-30-betwin-migrate-io-parity.md
-    - knowledge/decisions/2026/ADR-2026-10-31-betwin-admin-ui-ops-parity.md
-    - knowledge/decisions/2026/ADR-2026-11-01-betwin-migrate-http-caller.md
-    - knowledge/decisions/2026/ADR-2026-11-01-betwin-migrate-layering.md
-  - note: 解决方案相对仓库根为 `SimpX.Net/SimpX.Net.sln`；前端在 `Web/`
+  - decisions: []
