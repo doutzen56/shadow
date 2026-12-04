@@ -1,8 +1,12 @@
 # 本地测试环境密钥文件，不允许提交
 **/*.secrets.yaml
 
-# 项目档案与方案：留在本机，不进远程
-projects/
+# 项目档案默认仅本机；hx-matching 例外入库
+projects/*
+!projects/examples/
+projects/examples/*
+!projects/examples/hx-matching/
+!projects/examples/hx-matching/**
 
 # 运行中的任务契约，收口后删除，超过 30 天由 orchestration/tools/prune_runs.py 清理，不进 git
 orchestration/runs/
