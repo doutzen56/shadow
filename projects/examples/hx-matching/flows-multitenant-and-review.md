@@ -15,7 +15,9 @@
 | 不再用路径切租户 | 渠道回调路径固定 `channelcallback/Withdraw\|Recharge/{SupplierId}/{OrderId}`，**不拼** `/t/{TenantCode}/` |
 | 不再用 `mc` 定租户 | 收银台 URL 不带 `?mc=`；租户只认收银台绑定域 |
 | `merchantCode` | 仍是业务字段（验签、找商户）；只校验「商户所属租户 = 当前 Host 租户」，**不**再 Push 一套 MerchantCode 租户上下文 |
-| `MultiTenant:Enabled` | **不定租户**。仍管：切库、缓存前缀、租户初始化、Job 分租户、CAP 租户头等 |
+| 无商户映射 | `hx_merchant_tenant` 无 Active 行时按首租户（与 Host 未绑降级一致）；占号中/停用仍当商户不存在 |
+| 首租户隔离 | T0001 / V1：**业务与配置都走自己的库**；公共库「全局」配置、平台客服桶、V2 佣金/撮合费/日统计 Job（`ForEachReadyNonLegacy*`）**都不跑/不盖**首租户。现网超时与审单分人 Job 仍含 T0001，但客服读写本库 |
+| `MultiTenant:Enabled` | **不定 Host 租户**。仍管：切库、缓存前缀、租户初始化、Job 分租户、CAP 租户头等 |
 | 对外契约 | **不向商户/渠道暴露 TenantCode** |
 
 ### 1.2 宿主对照
@@ -46,7 +48,7 @@
 
 - 配置/绑定只存**站点根**（禁止文档写「基址」一词，见 ADR-2026-10-20）。
 - 程序拼：`{站点根}channelcallback/Withdraw|Recharge/{supplierId}/{orderId}`。
-- 多租户开且未绑商户下单域：解析回调站点根可能为 null → 推单侧无回调地址（发布前必须绑域）。
+- 未绑商户下单域：新租户回调站点根为 null（发布前必须绑域）；**首租户**可回落 `SYS.CALLBACK.ADDRESS.*`，保证旧世界渠道回调不断。
 
 证据：`CallbackUrlHelper`；`CashierUrlHelper`（不再拼 mc）；`ChannelCallbackService` + MerchantApi `ChannelCallbackEndpoints`。
 
@@ -117,7 +119,18 @@
   → 日终：佣金 Outbox 汇总、漏扣补偿任务
 ```
 
-## 6. 改动检查清单
+## 6. T0001 特殊：哪些循环含 / 不含首租户
+
+| 类别 | 是否含 T0001 | 代表 |
+| --- | --- | --- |
+| 现网业务 Job（超时、审单分人、ES 同步、缓存预热、Telegram 按租户） | **含** | `ForEachReadyTenant*` 默认；客服读本库（`UseLegacyCustomerStore` / `IsCurrentLegacyTenant`） |
+| V2 / 写公共库 Job（佣金日结、撮合费补扣、会员日统计进公共表） | **不含** | `ForEachReadyNonLegacy*` |
+| 平台审单分人 | 只跑 `ReviewOwner=Platform` | `PlatformReviewAssignService`；T0001 自审不进此集合 |
+| 公共库全局配置（需二审金额、审核过期、维护模式） | 不盖 T0001 | `GetPlatformRedisSysConfigByKey` / `MaintenanceModeService` → 首租户读本库 |
+| 预付撮合费 / 佣金计费 | 豁免 T0001 | `TenantMatchingFeeRules.AppliesToTenant`；`CommissionAccrualService` 主路径跳过首租户 |
+| 开户种子 | 不灌 T0001 | `ShouldSeedIndependentBaseline` 对首租户为 false |
+
+## 7. 改动检查清单
 
 1. 新租户是否默认平台审？是否误开自审写接口？
 2. Init 步骤失败后重试是否会重复建库/覆盖人工灌库？
@@ -127,8 +140,9 @@
 6. `Enabled` 是否被误用来「跳过 Host 解析」？
 7. 代登场景是否被 `TenantSelfReviewOnly` 正确拦截？
 8. 存量渠道若仍回调旧 `/t/...` URL，是否已迁移？
+9. 新加「写公共库 / V2 钱包」的按租户 Job，是否误用了默认含 T0001 的循环？
 
-## 7. 相关知识索引（SimpX）
+## 8. 相关知识索引（SimpX）
 
 | 类型 | 路径 |
 | --- | --- |
