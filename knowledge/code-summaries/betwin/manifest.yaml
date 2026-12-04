@@ -5,7 +5,7 @@ source_profile: projects/examples/betwin/profile.yaml
 solution_file: BetWin5.0.sln
 last_ingestion_run: 20261026T051855Z-project-betwin
 generated_at: 2026-10-26T05:18:55Z
-generator: tools/rag_index.py project
+generator: manual-or-legacy
 summarized_files: 1537
 summary_groups:
   - group_id: core-agents

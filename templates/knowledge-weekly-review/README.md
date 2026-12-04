@@ -38,14 +38,12 @@
 - high_risk_entries_first:
 - user_decision: keep / revise / merge / reject / archive
 
-## RAG 召回质量
+## 知识健康
 
-- false_positive_hits:
-- missed_expected_hits:
 - stale_code_summaries:
 - candidate_backlog:
 - broken_evidence_refs:
-- repair_actions:
+- follow_up_actions:
 
 ## 下周行动
 

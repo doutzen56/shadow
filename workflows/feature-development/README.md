@@ -6,7 +6,7 @@
 
 ## 目标
 
-按 `config/rag-x-routing.yaml` 的 `role_chain` 选链路（标准链路是 `@@X -> @@TL -> @@BA -> @@BE -> @@DEVOPS -> @@QA -> @@TL`，前端改动按 `domain_substitution` 换成 `@@FE`），完成从需求到测试环境交付的收口。简单任务由 `@@X` 按流程裁剪评分走快线或简化链路。
+按 `config/simpx.yaml` 的 `default_collaboration_order` 与 README 协作链路裁剪规则选链路（标准链路是 `@@X -> @@TL -> @@BA -> @@BE -> @@DEVOPS -> @@QA -> @@TL`，只改前端时换成 `@@FE`），完成从需求到测试环境交付的收口。简单任务由 `@@X` 按流程裁剪评分走快线或简化链路。
 
 `feature-development` 负责功能从需求到实现和测试环境验证的完整闭环；独立 `release` 只在用户任务明确是发布交付、复验已完成实现或环境交付时使用，不能替代本流程的实现与断言收口。
 

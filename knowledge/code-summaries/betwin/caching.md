@@ -1,6 +1,6 @@
 # 业务缓存
 
-<!-- 由 tools/rag_index.py 生成，下次导入会覆盖；要改职责说明，改脚本里 PROJECTS 的分组定义。 -->
+<!-- 代码摘要定位卡；行为结论须回读当前源码。 -->
 
 - project_id: `betwin`
 - summary_group: `caching`
@@ -77,11 +77,9 @@ Redis 业务缓存：用户态、资金点位、活动次数、站点配置等�
 - `Library/BetWin.Caching/Users/UserCaching.cs`：符号 `UserCaching, DelAll, GetGroupName, SaveGroupInfo, SaveUserActiveStatus, GetUserActive, SetUserSessionExpired, UserSessionExpiredKeyIsExist`；风险 `cache-consistency, user-data`
 - `Library/BetWin.Caching/Users/UserMarkCaching.cs`：符号 `UserMarkCaching, GetMark, SaveMark, DeleteMark`；风险 `cache-consistency, user-data`
 - `Library/BetWin.Caching/Users/WeekTasksCaching.cs`：符号 `WeekTasksCaching, ISExecToday, GetExecToday, SaveWeekTasksPoint, GetExistWeekTasks, GetWeekTasksPoint`；风险 `cache-consistency, user-data`
-- 还有 1 个文件只写入 SQLite 控制面；本会话没用 `tools/rag_index.py search` 或 SQL 查过时，不能当作已读取。
 
 ## 跳过项
 
-- pruned_directory 1 项、sensitive_file 2 项；明细只写入 `rag/init-reports/20261026T051855Z-project-betwin.json`。
 
 ## 使用约束
 

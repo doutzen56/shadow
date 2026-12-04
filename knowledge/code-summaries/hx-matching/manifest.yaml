@@ -5,7 +5,7 @@ source_profile: projects/examples/hx-matching/profile.yaml
 solution_file: HX.Matching.sln
 last_ingestion_run: 20261018T093230Z-project-hx-matching
 generated_at: 2026-10-18T09:32:30Z
-generator: tools/rag_index.py project
+generator: manual-or-legacy
 summarized_files: 1782
 summary_groups:
   - group_id: platform-hosts
