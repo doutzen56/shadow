@@ -97,7 +97,7 @@
 | 主题 | 说明 | 证据 |
 | --- | --- | --- |
 | 钱包 | 公共库 `hx_tenant_wallet`；余额可负；负余额停撮合等策略 | `Model/.../HxTenantWallet.cs`；平台钱包控制器 |
-| 账变类型 | Fee*、MatchingFee*、CrossFee*、**CrossPrincipal***（方案已确认，业务仓待实现） | `plans/cross-tenant-principal-wallet-clearing.md` |
+| 账变类型 | Fee*、MatchingFee*、CrossFee*、**CrossPrincipal***（代码已落地；跑 DDL 后生效） | `plans/cross-tenant-principal-wallet-clearing.md` |
 | 撮合服务费 | 订单完成主路径实时扣；`Job_TenantMatchingFeeSettle` 扫漏补扣 | `TenantMatchingFeeSettleService`；对应 Job |
 | 跨租户撮合费 | 收方预扣、付方入账（C5）；与 MatchingFee 分 SubType | `CrossMatchFeeSettleService` |
 | 跨租户本金 | 先本金后费预扣；结清/释放/冲正；不够本段不撮；&lt;0 停撮合；Conflict 告警人工；与商户账并行；Cross 不扣 MatchingFee | 实现全文：`plans/cross-tenant-principal-wallet-clearing.md` |

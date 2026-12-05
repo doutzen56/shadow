@@ -13,11 +13,11 @@
 
 ## 2026-12-04 拍板（以新原型为准）
 
-原型以 Axure「租户撮合管理（V2）」各页指向的 Netlify `candid-cobbler-ca9454.netlify.app` 为准；Axure「（废弃-仅参考）跨租户撮合」与 `singular-chimera-78e437` 只作参考。下文配置相关章节与新原型冲突处，以本节为准，待改写。
+原型以 Axure「租户撮合管理（V2）」各页指向的 Netlify `candid-cobbler-ca9454.netlify.app` 为准；Axure「（废弃-仅参考）跨租户撮合」与 `singular-chimera-78e437` 只作参考。**配置域以本节 + 现码为准**（保存即生效）；后文若仍写「租户申请审核」视为过时。
 
 | 项 | 结论 | 依据 |
 | --- | --- | --- |
-| 配置生效 | 租户和平台都能改买单 / 卖单设置，**保存立即生效、不需要审核**，以最后一次保存为准；每次保存记修改记录（时间、操作人带「租户 / 平台」、修改内容） | 新原型开关与修改记录说明 |
+| 配置生效 | 租户和平台都能改买单 / 卖单设置，**保存立即生效、不需要审核**，以最后一次保存为准；每次保存记修改记录（时间、操作人带「租户 / 平台」、修改内容） | 新原型；现码 `ConfigSave` / `SettingsSave` 已落地 |
 | 开关 | 平台按买单、卖单分别授权；租户买单、卖单各一个开关；授权和开关都开才参与 | 新原型配置列表与编辑弹窗 |
 | 费率 | 每租户买单、卖单各一张金额段费率表：左开右闭、首尾相连、不重叠；订单金额不在任何段内不参与外部撮合；对方同金额段卖单费率 ≥ 本方买单费率才撮合；按收方卖单费率算费，撮合时记快照 | 新原型金额段费率说明 |
 | 平台费率区间 | 买单 0.10%–0.60%、卖单 0.30%–1.00%；调小区间后超出的租户按新区间边界值计费，下次保存要改回区间内 | 新原型「费率区间设置」（推翻 N6 的笔误判断） |
@@ -26,23 +26,35 @@
 | 金额段取哪个金额 | 按现有逻辑：本次撮合金额（取段与算费同一个数） | 用户拍板 |
 | 平台佣金 | 跨租户单本期不收平台佣金，列表费用列本租户显示佣金、跨租户显示撮合费；`CrossTenantRate` 一期不做 | Axure「撮合佣金模式」说明 |
 | 争议终审 | 对齐本租户审单，见 4.10.11a | 用户拍板 |
-| 每笔最多跨几个租户 | 不限制：`MaxTenantsPerOrder=0`；`public_baseline.sql` 默认值仍是 3，需改 0 | 用户拍板 |
+| 每笔最多跨几个租户 | 不限制：`MaxTenantsPerOrder=0`（现码默认已是 0；保存配置也写 0） | 用户拍板 + 现码 |
 
 ## 调度状态
 
-- 当前阶段：必须补已落地一轮；MaxTenantsPerOrder 改为 0=不限制
-- 已落地：公共失败回滚收方；对账补写付方/结算 + 异常日志；`MaxTenantsPerOrder>0` 才限制一段代付跨几个付方租户；租户自审拦截跨租户；取消服务+审单失败挂接；预扣前余额校验；刷搜索；允许跨租户拉单；列表费用列按撮合范围互斥；列表/导出主读段投影 `hxcrossmatch_query`（一份=跨租户单号，含进度与显示名；失败回退公共索引 SQL；超过一万用 search_after）
-- SQL 已收口：公共库 `Sql/multi-tenant/2026-12-04_cross_match_v2_public.sql`；租户库 `Sql/multi-tenant/2026-12-04_cross_match_v2_tenant.sql`（旧 jobs/menu/散脚本仅留跳转）
-- **仍可延后**：公共审单队列表；站内信/池统计等若环境未全开再验；DDL 全环境执行；前端联调；QA
-- 成册路径：`projects/examples/hx-matching/plans/cross-tenant-matching-v2-contracts/`（DATA 1.1.0 存 int）
-- 禁止：为本需求新引入 CAP 或 MassTransit；资金 / 审单抢单不以搜索索引为准；禁止跨租户大列表一次查遍多租户库；**禁止把跨租户撮合费记成平台撮合佣金流水**；**禁止只清算撮合费却对外宣称租户钱包已担保本金**
-- **资金模型（已确认）**：`hx_tenant_wallet` 支撑 MatchingFee / CrossFee / **CrossPrincipal**；银行式预扣 → 结清 / 释放；不够本段不撮；Balance&lt;0 停撮合+现网 Job。专章 `cross-tenant-principal-wallet-clearing.md`。
-- **T0001**：Cross 上 CrossPrincipal + CrossFee 同一规则；MatchingFee Cross 不扣；**Local 现网豁免保持不变**。
-- **C13**：钱包与索引不同物理事务；幂等靠流水唯一键 + Outbox + Saga；Hold 顺序**先本金后费**；不足走停撮合+现网 Job。
-- **备资**：开户钱包线下上分；不够本段不撮；Balance&lt;0 停撮合。
-- **Conflict 本金**：与费侧一致，告警人工；无索引孤儿仍自动退。
+- 成册：`plans/cross-tenant-matching-v2-contracts/`；本金专章：`plans/cross-tenant-principal-wallet-clearing.md`
+- 禁止：新引入 CAP/MassTransit；撮合费写成平台佣金；只清算费却宣称已担保本金
+
+### 实现对照（对照业务仓现码，2026-12-05）
+
+| 能力 | 状态 | 证据（业务仓） |
+| --- | --- | --- |
+| 平台/租户配置保存即生效 + 修改记录 | **已实现** | `ConfigSave` / `SettingsSave`；`CrossMatchConfigChangeLogWriter` |
+| 租户配置申请审核 API | **已下线** | AdminV2 无 apply 路由；契约 endpoints 已注明 |
+| 申请表 / 定时生效 Job | **遗留空转** | 表 `hx_tenant_cross_match_apply` 保留；`ApplyEffectService` 恒返回 0 |
+| 单列费率摘要 + 全局区间 | **已实现** | `HxTenantCrossMatch` 摘要列；`HxCrossMatchGlobalFeeRange` |
+| 新原型「金额段费率表」 | **已实现** | `hx_tenant_cross_match_fee_tier`；`CrossMatchFeeTierHelper`；Selector 按金额取段 |
+| Cross 撮合主流程 + Outbox（CreatePeer/Release/Settle） | **已实现** | `CrossMatchCoordinator` + Outbox Handlers |
+| CrossFee 预扣/结清/释放/孤儿 | **已实现** | `CrossMatchFeeSettleService`；`OrphanHoldReconciler` |
+| CrossPrincipal 本金清算 | **已实现** | `CrossMatchPrincipalSettleService`；先本金后费；双退/孤儿/结清 |
+| `MaxTenantsPerOrder`：0=不限制 | **已实现** | Coordinator 仅 `>0` 才限段数 |
+| 列表/导出主读 `hxcrossmatch_query` | **已实现** | `CrossMatchOrderQueryService` |
+| Cross 单租户自审拦截（须平台审） | **已实现** | `OrderMatchingReviewService` 文案拦截 |
+| MatchingFee 对 Cross | **不扣（现码）** | `CommissionAccrual` Cross early-return |
+
+DDL：已并入 `Sql/multi-tenant/2026-12-04_cross_match_v2_public.sql`（上线前跑公共库即可）。验证：本期先编译通过，场景测另开。
 
 ---
+
+
 
 ## 0. 术语表（全文一律按此用词）
 
@@ -68,7 +80,7 @@
 | **跨租户本金清算** | 付方 −本金 → 收方 +本金（公共钱包内） | 与商户账并行；银行式两阶段见专章 §2 |
 | **公共撮合索引** | 表 `hx_cross_match_index` | 不是账本；费用与本金流水在公共库钱包表 |
 | **凭证审单** | 一审 / 二审 / 争议终审（订单） | 与「配置审核」「平台改费率免审」区分 |
-| **配置审核** | 租户申请外部开关/费率的平台审核 | 勿与凭证审单混称「后台审核」 |
+| **配置审核** | **已废弃**（曾：租户申请、平台审配置） | 现码保存即生效；勿与凭证审单混淆 |
 | **Elasticsearch** | 检索投影；首次可写 ES，后文可写「搜索索引」 | 勿说「读写分离=所有读都走搜索索引」 |
 | **多租户散列查询** | 运行时连 N 个租户库拼一页 | 说明用中文写清楚即可 |
 | **跨租户 Outbox** | 公共库待办表 + Job 拉取执行下一步 | **不用** CAP、**不用** MassTransit；现网入撮合等原生 Rabbit 队列保持不动 |
@@ -118,29 +130,22 @@
 | ③ 跨租户撮合费率 | 别人用资源不能白用 | 租户代付单费率 / 支付单费率；结算用收方费率 |
 | ④ 撮合关系链 | 订单/资金/商户/租户可追溯 | 撮合单双边租户码、快照费率、流转记录、跨租户订单查询 |
 
-### 2.2 挂单权限、外部撮合开关与配置
+### 2.2 挂单权限、外部撮合开关与配置（现码 = 保存即生效）
 
-**平台侧（总后台 · 租户撮合配置 V2 / Netlify「跨租户撮合配置」）**
+**平台侧**
 
-- 挂单权限：允许跨租户挂**支付单**、允许跨租户挂**代付单**（可独立）  
-- 撮合模式：全部租户 / 指定租户（白名单）  
-- 费率：平台直接改租户「展示/授权侧」费率，**免审、立即生效、通知租户**  
-- 列表展示：租户状态、挂单权限、模式、撮合租户、代付/支付费率、**租户外部撮合开关（只读，来自审核生效值）**、待审申请数  
+- 挂单权限：支付单 / 代付单可独立  
+- 撮合模式：全部 / 指定（白名单）  
+- 可直接改租户外部开关与费率；**保存立即生效**；写修改记录；站内信通知（按现网能力）  
+- 列表：状态、挂单、模式、白名单、费率、外部开关（可编辑，不是「只读待审」）  
 
-**租户侧（撮合设置 V2）**
+**租户侧**
 
-- 「允许外部撮合」开关；平台未授权对应挂单权限时**不能开**  
-- 代付单费率：我方代付被外部撮合成功时，按此费率**付给对方**  
-- 支付单费率：我方愿意撮合外部代付的**最低费率**；成功后按**对方代付单费率**获得  
-- 只能在平台区间内填；超出标红不可提交  
-- 同一租户同时只能 1 条待审核；审核中不可改/不可再提；可撤回  
-- 审核前始终按「当前生效」撮合  
+- 外部开关 + 代付/支付费率；平台未授权挂单时不能开开关  
+- 费率须落在全局区间；**保存立即生效**，写修改记录  
+- **不再**走申请单 / 配置审核页（API 已下线）  
 
-**审核（租户配置审核 V2）**
-
-- 申请类型：开关 / 费率 / 开关+费率  
-- 通过：立即生效 **或** 指定时间生效（到点前「已通过·待生效」）  
-- 驳回必填意见；平台授权（挂单/模式）**不在**租户申请范围  
+**遗留**：表 `hx_tenant_cross_match_apply`、空转 Job `Job_CrossMatchApplyEffect` 保留不删库；代码不再作为主路径。
 
 ### 2.3 撮合流转（原型详情时间线）
 
@@ -149,8 +154,9 @@
   → 本池未匹配
   → 平台挂单权限和租户外部撮合开关都打开，按挂单权限 / 模式 / 最低费率要求筛选目标租户
   → 在目标租户池匹配成功，锁定费率快照
-  → 付方上传凭证 → 凭证审单（一审 / 二审 / 争议）
-  → 完成 → 结算跨租户撮合费：收方钱包 −费用，付方钱包 +费用
+  → （现码）收方 CrossFee 预扣；（专章待做）付方本金预扣
+  → 付方上传凭证 → 凭证审单（一审 / 二审 / 争议）— 配置免审 ≠ 订单免审
+  → 完成 → 结清 CrossFee；（专章待做）结清 CrossPrincipal
   → 跨租户仍失败 → 继续本租户原有渠道（供应商等）
 ```
 
@@ -178,7 +184,7 @@
 
 | 做 | 不做 |
 | --- | --- |
-| 租户撮合配置 V2、配置审核 V2、跨租户订单查询 V2、撮合池数据 V2、租户撮合设置 V2 | ~~跨租户撮合（废弃-仅参考）~~ |
+| 租户撮合配置 V2、跨租户订单查询 V2、撮合池数据 V2、租户撮合设置 V2（~~配置审核 V2 已废弃~~） | ~~跨租户撮合（废弃-仅参考）~~ |
 | 凭证审单 V2 兼容跨租户撮合 | 用废弃页字段当契约 |
 
 ---
@@ -200,7 +206,7 @@
 | 生命周期 | 删租户时清 cross_match 配置 | `TenantLifecycleService` |
 | 列表展示 | 已有「本租户撮合 / 跨租户撮合」文案 | `OrderCommissionListDisplay.FormatMatchScopeText` |
 
-结论：数据与展示约预留三成；**撮合主流程、配置审核接口、双侧租户库写入、跨租户撮合费结算、跨池检索均未落地**。
+结论（2026-12-05 对照现码）：配置保存即生效、Cross 主流程、CrossFee、**CrossPrincipal**、金额段费率、Outbox、列表 ES、租户自审拦截 **已落地代码**；申请审核仅遗留表/空 Job；**场景测未跑**。详见文首「实现对照」。
 
 ---
 
@@ -208,17 +214,17 @@
 
 ### 4.1 基于现有逻辑，哪些地方需要修改
 
-#### A. 配置与审核（公共库 + AdminV2 + 租户后台）
+#### A. 配置（公共库 + AdminV2 + 租户后台）— 主路径已完成
 
-| 改动点 | 说明 |
+| 项 | 现状 |
 | --- | --- |
-| 扩展 `hx_tenant_cross_match`（或拆表） | 挂单权限两布尔；租户外部开关生效值；代付/支付费率生效值；平台费率区间引用；备注/操作人 |
-| 新增申请单表 | 申请类型、变更摘要、当前/申请值、状态机（待审/通过/驳回/撤回/通过待生效）、生效时间、审核意见 |
-| 全局费率区间 | 原型「全局费率设置」——需公共配置表或 sys_config；现表无区间字段 |
-| `HxTenantCrossMatchTarget` | 继续服务「指定租户」白名单 |
-| AdminV2 | 实现 `api/v2/platform/crossMatch/**`：配置 CRUD、审核、订单查询、池数据 |
-| 租户后台 V2 | 撮合设置：读授权、提申请、撤回、看生效/审核中 |
-| 通知 | 平台改费率立即通知租户；审核结果通知 |
+| `hx_tenant_cross_match` 挂单/开关/模式/单费率 | 已有；保存即写生效列 |
+| 全局费率区间 | 已有 `hx_cross_match_global_fee_range` |
+| 白名单 `HxTenantCrossMatchTarget` | 已有 |
+| 平台/租户保存 API + 修改记录 | 已有 |
+| 申请审核 API | **已下线**；勿再实现 |
+| 申请表 / 定时生效 Job | 遗留；主路径不用 |
+| 金额段费率表（新原型） | **未做**；另开需求 |
 
 #### B. 撮合主流程（核心）
 
@@ -305,7 +311,7 @@ Quartz.Job
 
 #### 兼容策略（已按 C1=B 定稿）
 
-1. **默认关闭参与**：新租户外部撮合开关默认关；要先有平台挂单授权 + 租户申请通过后才进跨租户撮合。  
+1. **默认关闭参与**：新租户外部开关默认关；要平台挂单授权 + 租户打开外部开关（保存即生效）才进 Cross。  
 2. **分支顺序**（与原型一致）：  
    `本池匹配 →（可选）跨租户撮合 → 本租户渠道/供应商`  
    跨租户失败不得跳过再走供应商渠道（除非本租户规则本身禁止）。  
@@ -379,9 +385,8 @@ Quartz.Job
 | 跨租户能撮合的前提（权限+开关） | `CrossMatchConfigService.CanParticipate` | P0 |
 | 挂单权限分支付/代付 | 配置表两字段 | P0 |
 | 全部/指定租户 | Mode + Target 表 | P0 |
-| 平台改费率免审即时生效 | 平台写生效费率 + 通知 | P0 |
-| 租户申请/撤回/单待审 | 申请单状态机 | P0 |
-| 审核立即/定时生效 | 审核 API + Quartz | P0 |
+| 平台/租户配置保存即生效 | 写生效列 + 修改记录（**已落地**） | 完成 |
+| 申请审核 / 定时生效 | **已下线**；表与空 Job 遗留 | 不做 |
 | 本池优先再外部再渠道 | `MatchmakingService` 分支 | P0 |
 | 支付单费率作最低价过滤 | CandidateSelector | P0 |
 | 结算费率=收方代付费率；平台不抽成 | `CrossMatchFeeSettleService` | P0 |
@@ -406,8 +411,8 @@ Quartz.Job
 | ID | 用户结论 | 落地口径 |
 | --- | --- | --- |
 | **C1** | 否定「T0001 不进 Cross」；要旧+新兼容 | **B**：T0001 可进 Cross；本金/CrossFee 同一规则；MatchingFee 不记（C6）。Local 另测回归 |
-| **C2** | 同意 | **A + 区间 A2**：平台改生效费率免审即时生效；区间全局表 |
-| **C3** | 否定「只跨一个」；直接跨多个 | **改定为 A**：读 `MaxTenantsPerOrder`（默认 3）；一笔代付可拆多对手租户；每跨一段写一条 Cross 索引+撮合单，累加 `CrossMatchedAmount` |
+| **C2** | 同意并扩展 | **平台+租户**改开关/费率均 **保存即生效、免审**；区间全局表；写修改记录（申请审核已下线） |
+| **C3** | 否定「只跨一个」；直接跨多个 | **A**：读 `MaxTenantsPerOrder`；**0=不限制**（现码）；一笔代付可拆多对手；每段独立 Cross 索引 |
 | **C5** | 同意 | **A**：匹配成功预扣收方费；取消退预扣；完成付方入账费。本金对称见专章（先本金后费） |
 | **C4** | **A** | Cross 订单**强制平台审**（忽略两侧 ReviewOwner）；租户自审接口对 Cross 返回 403 |
 | **C7** | 要按原型举例弄懂 | **按下方例表锁定 A**（最低费率要求）；例表不对再改 |
@@ -431,13 +436,13 @@ Quartz.Job
 
 易混的三处「审核」：
 
-| 场景 | 原型怎么说 | 要不要审 |
+| 场景 | 现口径 | 要不要审 |
 | --- | --- | --- |
-| 平台改租户费率 | 「平台在这里修改费率**免审核、立即生效**」 | **免审**（配置） |
-| 租户改开关/费率申请 | 「租户配置审核」「待平台审核」 | **要审**（配置） |
-| 跨租户撮合订单 | 详情 Tab 有「**审核记录**」；流转：`付方上传付款凭证` → `**二审判定**双方交易成功，订单完成` → 再费用结算；状态含待确认/申诉中 | **要审**（订单，与现网凭证一审/二审同族） |
+| 平台/租户改开关或费率 | **保存即生效**（2026-12-04 拍板 + 现码） | **免审**（配置） |
+| 旧「租户配置申请审核」 | 已下线；表/Job 遗留 | 不再做 |
+| 跨租户撮合订单凭证 | 付方上传凭证 → 平台一审/二审/争议 | **要审**（订单；C4=平台审） |
 
-Axure 总后台菜单仍保留：撮合凭证一审/二审/争议终审/审单查询（V2），与跨租户订单查询并列。
+凭证审单菜单仍在；**配置审核页不要再做**。
 
 因此 C4 争论点不是「审不审」，而是 **Cross 单由谁审**：
 
@@ -563,30 +568,17 @@ hx_tenant_cross_match  （一租户一行，公共库）
   AllowHangPayin bit          -- 平台：允许跨租户挂支付单
   AllowHangPayout bit         -- 平台：允许跨租户挂代付单
   Mode varchar(20)            -- All | Whitelist（沿用现 Mode）
-  ExternalEnabled bit         -- 租户外部撮合「当前生效」开关（仅审核/平台生效写入）
-  PayoutFeeRate decimal(9,4)  -- 生效：代付单费率 %
-  PayinFeeRate  decimal(9,4)  -- 生效：支付单费率 %
-  PayoutFeeMin/Max decimal    -- 平台区间（或改挂全局表，见 C2）
-  PayinFeeMin/Max  decimal
+  ExternalEnabled bit         -- 外部撮合开关（平台/租户保存即写）
+  PayoutFeeRate decimal(9,4)  -- 代付单费率 %
+  PayinFeeRate  decimal(9,4)  -- 支付单费率 %
+  MaxTenantsPerOrder int      -- 0=不限制
   Remark, Create_*, Update_*
-  -- 删除/停用对 MaxTenantsPerOrder 的业务依赖：见 C3
 
-hx_tenant_cross_match_target  （已有）TenantCode + TargetTenantCode
+hx_tenant_cross_match_target  （已有）白名单
+hx_cross_match_global_fee_range （已有）全局费率区间
+hx_cross_match_config_change_log（或等价）修改记录
 
-hx_tenant_cross_match_apply   （新建）
-  ApplyNo PK, TenantCode
-  ApplyType: Switch | Fee | SwitchAndFee
-  FromExternalEnabled / ToExternalEnabled
-  FromPayoutFeeRate / ToPayoutFeeRate
-  FromPayinFeeRate / ToPayinFeeRate
-  Status: Pending | Approved | Rejected | Withdrawn | ApprovedPendingEffect
-  EffectMode: Immediate | Scheduled
-  EffectTime datetime null
-  AuditBy, AuditTime, AuditRemark
-  SubmitBy, SubmitTime
-  UNIQUE partial: 同一 TenantCode 最多一条 Status=Pending
-
-hx_cross_match_global_fee_range （若 C2 选区间全局化；否则区间列挂在 cross_match 行上）
+hx_tenant_cross_match_apply   （遗留表，主路径不读写；勿再接 API）
 ```
 
 跨租户能否参与（运行时判断）（所有选项共用，写入 `CrossMatchConfigService`）：
@@ -617,23 +609,23 @@ bool mode_ok = ModeAllows(cfgW, R) && ModeAllows(cfgR, W); // 双向都要允许
 
 ---
 
-#### C2 · 平台「改费率免审立即生效」改的是哪一列
+#### C2 · 配置保存写哪、要不要审（已定 = 保存即生效）
 
-**业务问题**：总后台编辑框里的「代付单费率 / 支付单费率」保存后，租户「当前生效」变不变？
+**业务问题**：平台/租户改开关、费率后，何时进撮合？
 
-**原型原文**：平台修改费率免审核、立即生效，并通知租户。
+**现口径（拍板 + 现码）**：双方保存都直接写生效列（`ExternalEnabled` / `PayoutFeeRate` / `PayinFeeRate` 等），落在全局区间内；写修改记录；**无申请审核**。
 
-| 选项 | 保存时写哪些列 | 租户申请还能改什么 | 验收 |
-| --- | --- | --- | --- |
-| **A（建议，贴原型）** | 直接写 `PayoutFeeRate`/`PayinFeeRate`（生效值）；要落在 Min/Max 内；**变更记录 + 站内信**（附录 C · 产品-通知；**不做 TG**） | 租户仍可申请改生效值（走审核）；平台改不等待审 | 平台改完后新 Cross 单快照=新费率；租户页「当前生效」同步变 |
-| **B** | 平台只能改 `*FeeMin/*FeeMax`；**不能**直接改生效费率 | 生效值只来自审核通过的申请 | 平台改区间后，租户超出区间的待审单自动驳回或禁止提交 |
+| 选项 | 行为 | 验收 |
+| --- | --- | --- |
+| **A（已定）** | 平台 `ConfigSave`、租户 `SettingsSave` 立即写生效值 + 变更记录 | 保存后新 Cross 单用新费率/开关；无待审单 |
+| **B（否决）** | 租户只能提申请、平台审过才生效 | — |
 
 区间存放：
 
 - A1：区间列在每租户 `hx_tenant_cross_match`（可租户差异化）  
 - A2：全局一张 `hx_cross_match_global_fee_range`（所有租户同一区间）  
 
-**拍板**：C2 = **A**；区间 = **A2**（全局区间；与 §4.6.0 拍板包一致）
+**拍板**：C2 = **A（平台+租户保存即生效）**；区间 = **A2**（全局表，已落地）
 
 **区间数字与校验（N6，用户 2026-12-04）**：
 
@@ -646,18 +638,18 @@ bool mode_ok = ModeAllows(cfgW, R) && ModeAllows(cfgR, W); // 双向都要允许
 
 #### C3 · 一笔代付能否跨多个租户拆单撮合
 
-**业务问题**：`1000` 元代付是否允许 `400@T002 + 600@T003`？现列 `MaxTenantsPerOrder=3`。
+**业务问题**：`1000` 元代付是否允许 `400@T002 + 600@T003`？
 
-**代码钩子**：`WithdrawInMatchmaking` 剩余额循环；`CrossMatchedAmount`。
+**代码钩子**：`WithdrawInMatchmaking` 剩余额循环；`CrossMatchedAmount`；`MaxTenantsPerOrder`（**0=不限制**）。
 
 | 选项 | 行为 | 表字段 | 验收 |
 | --- | --- | --- | --- |
-| **A（已定）** | 允许拆多段；上限=`MaxTenantsPerOrder`（现默认 3）；每一段独立 `CrossMatchId`+Saga；累加 `CrossMatchedAmount`；达上限或剩余不足则剩余走 Local/渠道 | 保留并**读取** MaxTenantsPerOrder；平台配置可改 | 单代付可出现 ≥2 个不同对手租户的 Cross 段；总和守恒 |
+| **A（已定）** | 允许拆多段；上限=`MaxTenantsPerOrder`；**0=不限制**（现码）；每一段独立 `CrossMatchId`+Saga；累加 `CrossMatchedAmount`；达上限或剩余不足则剩余走 Local/渠道 | 读现字段；平台可改；默认 0 | 单代付可出现 ≥2 个不同对手租户的 Cross 段；总和守恒 |
 | **B** | 一期只跨 1 个对手 | （已否决） | — |
 
-**拍板**：C3 = **A**（用户 2026-12-04）  
+**拍板**：C3 = **A**（用户 2026-12-04）；**0=不限制**  
 
-**N4 补充（2026-12-04）**：基于现表字段即可——撮合主流程**读**已有 `MaxTenantsPerOrder`（默认 3）；**本期不强制**为该字段新做配置页；总后台以后要改再复用读写接口即可。
+**N4 补充**：撮合主流程**读**已有 `MaxTenantsPerOrder`（**0=不限制**）；**本期不强制**新配置页；总后台以后要改再复用读写接口即可。
 
 ---
 
@@ -1575,8 +1567,9 @@ flowchart TD
 2. Local 回归：关 Cross 时与基线一致；T0001 全链路  
 3. Cross 成功：字段、快照、钱包 ±、流转日志  
 4. 故障注入：付方库宕机、Outbox 积压、重复消费  
-5. 审核：待生效、撤回、单待审约束  
+5. 配置：保存即生效、修改记录、区间校验（**不做**申请待审）  
 6. 查询：仅 Cross；导出；详情穿透权限  
+7. 本金清算（专章）：Hold→Settle/Release、孤儿退、Conflict 告警人工  
 
 ### 9.1 五条核心用例（含计算，后期必测）
 
@@ -1817,25 +1810,22 @@ flowchart TD
 
 权限码挂 `platform:crossMatch:*` / `tenant:crossMatch:*`（与菜单种子对齐）。敏感写操作 Google 验证码：**与现网同类保存一致**。
 
-#### E.1.1 总后台 · 配置
+#### E.1.1 总后台 · 配置（现码主路径）
 
 | 方法 | 路径（建议） | 权限建议 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/v2/platform/crossMatch/config/list` | `platform:crossMatch:list` | 租户撮合配置列表（含外部开关只读、待审数） |
+| GET | `/api/v2/platform/crossMatch/config/list` | `platform:crossMatch:list` | 租户撮合配置列表（外部开关可展示；**无待审数**） |
 | GET | `/api/v2/platform/crossMatch/config/{tenantCode}` | `platform:crossMatch:list` | 单租户详情+白名单 |
-| POST | `/api/v2/platform/crossMatch/config/save` | `platform:crossMatch:edit` | 挂单权限/模式/白名单/生效费率/备注；费率须落在全局区间；**免审立即生效**；写变更记录+站内信 |
-| POST | `/api/v2/platform/crossMatch/config/delete` | `platform:crossMatch:remove` | N3：存在在途 Cross → **拒绝**，文案「存在进行中的跨租户撮合订单，无法删除配置」 |
+| POST | `/api/v2/platform/crossMatch/config/save` | `platform:crossMatch:edit` | 挂单权限/模式/白名单/生效费率/备注；费率须落在全局区间；**保存即生效**；写修改记录 |
+| POST | `/api/v2/platform/crossMatch/config/delete` | `platform:crossMatch:remove` | N3：存在在途 Cross → **拒绝** |
 | GET | `/api/v2/platform/crossMatch/feeRange` | `platform:crossMatch:list` | 全局允许区间 |
-| POST | `/api/v2/platform/crossMatch/feeRange/save` | `platform:crossMatch:edit` | 改全局 Min/Max（N5/N6） |
+| POST | `/api/v2/platform/crossMatch/feeRange/save` | `platform:crossMatch:edit` | 改全局 Min/Max |
 
-#### E.1.2 总后台 · 配置审核
+#### E.1.2 总后台 · 配置审核（**已下线，勿再实现**）
 
-| 方法 | 路径（建议） | 权限建议 | 说明 |
-| --- | --- | --- | --- |
-| GET | `/api/v2/platform/crossMatch/apply/list` | `platform:crossMatch:audit` | 筛租户/类型/状态/时间；Tab 计数 |
-| GET | `/api/v2/platform/crossMatch/apply/{applyNo}` | `platform:crossMatch:audit` | 当前生效 vs 申请值 |
-| POST | `/api/v2/platform/crossMatch/apply/approve` | `platform:crossMatch:audit` | 立即/定时生效；定时→`ApprovedPendingEffect` |
-| POST | `/api/v2/platform/crossMatch/apply/reject` | `platform:crossMatch:audit` | 意见必填 |
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `…/apply/*` | 曾：list / approve / reject | AdminV2 **无路由**；契约已标下线；表可留 |
 
 #### E.1.3 总后台 · 跨租户订单 / 池 / 关系链
 
@@ -1847,14 +1837,13 @@ flowchart TD
 | GET | `/api/v2/platform/crossMatch/order/{crossMatchId}/relation` | `platform:crossMatch:order` | 关系链：发起=付方、匹配=收方（N2） |
 | GET | `/api/v2/platform/crossMatch/poolStats` | `platform:crossMatch:pool` | `scope=ALL\|tenant`；金额档+即将过期 |
 
-#### E.1.4 租户后台 · 撮合设置
+#### E.1.4 租户后台 · 撮合设置（现码主路径）
 
 | 方法 | 路径（建议） | 权限建议 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/v2/tenant/crossMatch/settings` | `tenant:crossMatch:settings` | 平台授权、当前生效、审核中、全局区间、仅已授权费率项 |
-| POST | `/api/v2/tenant/crossMatch/apply/submit` | `tenant:crossMatch:settings` | 单待审约束；区间校验；类型 Switch/Fee/SwitchAndFee |
-| POST | `/api/v2/tenant/crossMatch/apply/withdraw` | `tenant:crossMatch:settings` | 仅 Pending 可撤 |
-| GET | `/api/v2/tenant/crossMatch/apply/history` | `tenant:crossMatch:settings` | 本租户申请历史 |
+| GET | `/api/v2/tenant/crossMatch/settings` | `tenant:crossMatch:settings` | 平台授权、当前生效、全局区间；**无「审核中」** |
+| POST | `/api/v2/tenant/crossMatch/settings/save` | `tenant:crossMatch:settings` | 外部开关/费率 **保存即生效**；写修改记录 |
+| ~~apply/submit|withdraw|history~~ | — | **已下线** |
 
 #### E.1.5 列表字段（审单 / 代收代付）· N1
 
@@ -1873,9 +1862,8 @@ flowchart TD
 | 删除配置但有在途 | 存在进行中的跨租户撮合订单，无法删除配置 |
 | 租户停用仍参与 | 撮合主流程跳过；日志「租户已停用，不参与跨租户撮合」 |
 | 白名单仅单向 | 匹配失败；配置侧提示「跨租户需双方互相允许对方」 |
-| 费率超区间 | 超出平台允许区间，无法提交 |
+| 费率超区间 | 超出平台允许区间，无法保存 |
 | 平台未授权却开外部开关 | 平台未授权，不能打开外部撮合 |
-| 同时两条待审 | 已有待审核申请，请先等待或撤回 |
 | 租户自审 Cross | 403；跨租户订单由平台审核 |
 
 ### E.2 软默认（已锁定，无需再问产品）
@@ -1906,16 +1894,18 @@ flowchart TD
 | API/枚举未成册 | **已落地** `plans/cross-tenant-matching-v2-contracts/` |
 | T1～T10 仅建议 | **已落地** `impl-specs-t1-t10.md`；C.3 + 任务卡必引 |
 
-### E.5 收口检查清单（@@TL / 开写前）
+### E.5 收口检查清单（对照 2026-12-05 现码）
 
-- [ ] §4.10 Outbox/Saga 无异议  
-- [ ] 附录 D N1 费用列互斥 + 分账  
-- [ ] 批准 `API-HX-CROSS-MATCH` / `DATA-HX-CROSS-MATCH-ENUMS`（`review`→`approved`）  
-- [ ] UC1～UC7 列入 @@QA；任务卡挂 T1～T10  
-- [ ] V1/T0001 Local 回归范围确认  
-- [ ] 不引入 CAP/MassTransit  
+- [x] 配置保存即生效（申请审核下线）  
+- [x] Cross 主流程 + Outbox + CrossFee  
+- [x] 本金清算专章代码落地  
+- [x] 金额段费率表代码落地  
+- [ ] 公共库执行 `2026-12-04_cross_match_v2_public.sql`（含本金列 + 金额段表）  
 
-**方案 + 可编码契约成册：已落地。** 下一动作：`@@TL` 将两份 YAML 标 `approved` 后按 §7 拆任务开写。
+- [ ] UC1～UC7 / 场景验收（本期暂缓）  
+- [x] 不引入 CAP/MassTransit  
+
+**下一动作**：跑 DDL → 场景验证；**不要**再做配置审核。
 
 ---
 
@@ -2143,7 +2133,7 @@ flowchart TD
 
 ### F.14 建表脚本默认值
 
-`Sql/public_baseline.sql`、`Sql/multi-tenant/public_baseline.sql` 第 5175 行 `MaxTenantsPerOrder DEFAULT (3)` 改成 0。
+`MaxTenantsPerOrder` 默认 **0=不限制** 已在现码 / `public_baseline` / 迁移脚本落地；无需再改 DEFAULT(3)。
 
 ### F.15 撮合主流程里跨租户的耗时
 
