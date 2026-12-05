@@ -1,6 +1,7 @@
 # 跨租户撮合 V2 · 可编码契约成册
 
-主方案：`../cross-tenant-matching-v2-plan.md`（跨租户 Outbox / 裂缝与对账、产品拍板与原型复核等章节）。
+主方案：`../cross-tenant-matching-v2-plan.md`。  
+本金清算实现：`../cross-tenant-principal-wallet-clearing.md`（与主方案资金段冲突时以专章为准）。
 
 | 文件 | 类型 | 用途 |
 | --- | --- | --- |

@@ -72,7 +72,11 @@ ledger_subtype_suggested:
   - CrossFeeHoldDebit
   - CrossFeeHoldRefund
   - CrossFeeCredit
-  - CrossFeeSettleConfirm
+  - CrossPrincipalHoldDebit
+  - CrossPrincipalHoldRefund
+  - CrossPrincipalCredit
+  - CrossPrincipalReverseDebit
+  - CrossPrincipalReverseCredit
 display_status_map:
   - saga: PendingPeer
     sync: PendingPeer

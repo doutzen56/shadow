@@ -1,7 +1,7 @@
 schema_version: v1
 contract_type: api
 contract_id: API-HX-CROSS-MATCH
-version: "1.0.0"
+version: "1.1.0"
 status: approved
 owner_role: "@@BA"
 consumers:
@@ -20,11 +20,9 @@ permissions:
   - code: platform:crossMatch:list
     use: 配置列表与全局区间读
   - code: platform:crossMatch:edit
-    use: 配置保存、全局区间写
+    use: 配置保存、全局区间写（含外部开关，立即生效）
   - code: platform:crossMatch:remove
     use: 配置删除
-  - code: platform:crossMatch:audit
-    use: 租户申请审核
   - code: platform:crossMatch:order
     use: 跨租户订单列表详情关系链
   - code: platform:crossMatch:export
@@ -32,7 +30,7 @@ permissions:
   - code: platform:crossMatch:pool
     use: 撮合池看板
   - code: tenant:crossMatch:settings
-    use: 租户撮合设置与申请提交撤回历史
+    use: 租户撮合设置读与保存（立即生效）
 constraints:
   - 列表仅 MatchScope=Cross；本租户撮合不进本模块订单列表
   - 列表与导出主读段投影 hxcrossmatch_query（一份=CrossMatchId，含 SagaState 与显示名冗余；失败回退公共索引 SQL；导出>10000 用 search_after）；详情与审单抢单回源 SQL
@@ -41,6 +39,7 @@ constraints:
   - 删除配置时若存在在途 Cross 必须拒绝
   - 租户费率必须落在全局允许区间
   - 白名单匹配要求双边 ModeAllows
+  - 配置保存立即生效，不走申请审核；每次保存写修改记录
   - 不引入 CAP 或 MassTransit
   - 敏感保存是否校验 Google 验证码与现网同类接口一致
 error_codes:
@@ -54,8 +53,6 @@ error_codes:
     message: 超出平台允许区间，无法提交
   - id: CROSS_NOT_AUTHORIZED
     message: 平台未授权，不能打开外部撮合
-  - id: CROSS_APPLY_PENDING_EXISTS
-    message: 已有待审核申请，请先等待或撤回
   - id: CROSS_TENANT_SELF_REVIEW_FORBIDDEN
     http: 403
     message: 跨租户订单由平台审核

@@ -6,10 +6,27 @@
 | 任务类型 | requirement-to-design（方案文档，本阶段不改业务代码） |
 | 权限 | L2 写 SimpX 档案；业务仓只读 |
 | 风险 | 高（资金、订单状态、多库一致性、对外行为） |
-| 原型来源（2026-12-04 重读） | Axure `8gsd7u.axshare.com`（总后台 V2 菜单 / 撮合设置 V2 / 需求介绍 / 撮合池 / 计算方式说明）；Netlify v3 `singular-chimera-78e437.netlify.app`；撮合池可视化 `astonishing-zabaione-7a3f4d.netlify.app` |
-| 文档状态 | 方案收口 + 契约成册；**本金清算实现以** `plans/cross-tenant-principal-wallet-clearing.md` **为准**（时序/SubType/DDL/类落点/验收）；业务仓按该文开写 |
+| 原型来源（2026-12-04 重读） | Axure `8gsd7u.axshare.com`；配置/订单/撮合池以 Netlify `candid-cobbler-ca9454.netlify.app` 为准；旧 v3 `singular-chimera-78e437.netlify.app` 仅参考；撮合池可视化 `astonishing-zabaione-7a3f4d.netlify.app` |
+| 文档状态 | 方案收口 + 契约成册；**本金清算以实现专章** `plans/cross-tenant-principal-wallet-clearing.md` **为准**；成册见 `plans/cross-tenant-matching-v2-contracts/`；业务仓按专章开写 |
 
 ---
+
+## 2026-12-04 拍板（以新原型为准）
+
+原型以 Axure「租户撮合管理（V2）」各页指向的 Netlify `candid-cobbler-ca9454.netlify.app` 为准；Axure「（废弃-仅参考）跨租户撮合」与 `singular-chimera-78e437` 只作参考。下文配置相关章节与新原型冲突处，以本节为准，待改写。
+
+| 项 | 结论 | 依据 |
+| --- | --- | --- |
+| 配置生效 | 租户和平台都能改买单 / 卖单设置，**保存立即生效、不需要审核**，以最后一次保存为准；每次保存记修改记录（时间、操作人带「租户 / 平台」、修改内容） | 新原型开关与修改记录说明 |
+| 开关 | 平台按买单、卖单分别授权；租户买单、卖单各一个开关；授权和开关都开才参与 | 新原型配置列表与编辑弹窗 |
+| 费率 | 每租户买单、卖单各一张金额段费率表：左开右闭、首尾相连、不重叠；订单金额不在任何段内不参与外部撮合；对方同金额段卖单费率 ≥ 本方买单费率才撮合；按收方卖单费率算费，撮合时记快照 | 新原型金额段费率说明 |
+| 平台费率区间 | 买单 0.10%–0.60%、卖单 0.30%–1.00%；调小区间后超出的租户按新区间边界值计费，下次保存要改回区间内 | 新原型「费率区间设置」（推翻 N6 的笔误判断） |
+| 删除配置 | 租户不再参与，租户开关不可用，并从其他租户的指定名单移除；**金额段费率保留**，重新新增后恢复 | 新原型删除确认 |
+| 撮合方向 | 代收单（买单）发起：本租户池未匹配 → 其他租户池 → 仍未匹配走本租户原渠道（现有代码即此方向）；新原型订单详情「撮合流转记录」写反，按笔误处理 | 废弃页流程图、需求说明、新原型开关说明 |
+| 金额段取哪个金额 | 按现有逻辑：本次撮合金额（取段与算费同一个数） | 用户拍板 |
+| 平台佣金 | 跨租户单本期不收平台佣金，列表费用列本租户显示佣金、跨租户显示撮合费；`CrossTenantRate` 一期不做 | Axure「撮合佣金模式」说明 |
+| 争议终审 | 对齐本租户审单，见 4.10.11a | 用户拍板 |
+| 每笔最多跨几个租户 | 不限制：`MaxTenantsPerOrder=0`；`public_baseline.sql` 默认值仍是 3，需改 0 | 用户拍板 |
 
 ## 调度状态
 
@@ -46,8 +63,8 @@
 | **公共库 / 租户库** | 平台元数据与钱包 / 各租户业务库 | 「主库」「首库」仅在特指 T0001 库时用 |
 | **T0001** | 首租户 / Legacy；可与跨租户撮合并存（C1=B） | 勿再写「T0001 默认不进 Cross」 |
 | **本池未匹配** | 本租户 Redis 撮合池里没有匹配到合适单 | 正文用「未匹配」，代码里如需简写可写 miss |
-| **预扣（撮合费）** | 匹配成功时收方钱包先扣撮合费（C5） | 账变子类型 `CrossFeeHold*` |
-| **预扣（本金）** | 匹配成功时付方钱包锁定撮合段本金（已确认） | `CrossPrincipalHold*`；成功结清给收方，失败释放 |
+| **预扣（本金）** | 匹配成功时付方钱包锁定本段本金（**先于费**） | `CrossPrincipalHold*`；成功结清给收方，失败释放 |
+| **预扣（撮合费）** | 匹配成功时收方钱包扣撮合费（C5；**本金之后**） | `CrossFeeHold*` |
 | **跨租户本金清算** | 付方 −本金 → 收方 +本金（公共钱包内） | 与商户账并行；银行式两阶段见专章 §2 |
 | **公共撮合索引** | 表 `hx_cross_match_index` | 不是账本；费用与本金流水在公共库钱包表 |
 | **凭证审单** | 一审 / 二审 / 争议终审（订单） | 与「配置审核」「平台改费率免审」区分 |
@@ -67,7 +84,7 @@
 在**不破坏本租户撮合（含 T0001/V1 现网）**前提下，实现原型 V2「跨租户撮合」闭环：
 
 1. 平台授权挂单权限 + 撮合模式 + 费率区间  
-2. 租户申请外部撮合开关/费率 → 平台审核（立即/定时生效）  
+2. 租户与平台均可改外部开关/费率，**保存立即生效、不需要审核**，以最后一次保存为准并记修改记录  
 3. 平台挂单权限和租户外部撮合开关都打开后：本池未匹配 → 外部撮合 → 仍失败走本租户原渠道  
 4. 成交后按「收方付 / 付方得、平台不抽成」做租户钱包**撮合费**结算  
 5. 成交段按「付方租户付本金 / 收方租户收本金」做租户钱包**本金清算**（与商户账并行，方案 2）  
@@ -85,7 +102,7 @@
 | C2 | 每段成交本金经租户钱包：付方 −本金、收方 +本金；与商户账并行且可对上 `CrossMatchId` | 双边钱包 `CrossPrincipal*` + 商户账差分 |
 | D | 本租户撮合路径与关跨租户配置时行为与现网一致（T0001 可回归） | 回归用例 |
 | E | 一侧写库失败可补偿到一致或可对账标记 `CrossSyncState` | 故障注入 + 对账 Job |
-| F | 原型菜单能力均可操作（配置/审核/查询/池数据），废弃页不实现 | 接口 + AdminV2 开关 |
+| F | 原型菜单能力均可操作（配置/查询/池数据；配置审核页已废弃），废弃页不实现 | 接口 + AdminV2 开关 |
 
 ---
 
@@ -346,7 +363,7 @@ Quartz.Job
 - **Outbox（已定）**：公共库表 `hx_cross_match_outbox`；业务与待办同库事务写入；`HX.Matching.Quartz.Job` 扫表消费并 `RunAsTenant` 执行。写法对齐现网 `PlatformSyncOutbox`。  
 - **明确不用**：CAP、MassTransit（用户 2026-12-04 拍板）。跨租户编排不新开消息框架；现网撮合入队等原生 Rabbit 消费者保持原样。  
 - **对账**：定时比对双侧订单状态、钱包账变与撮合单费用；可人工在跨租户订单详情看 Conflict。  
-- **钱包**：匹配成功预扣收方（C5 已定）；取消退回预扣。
+- **钱包**：匹配成功先付方本金 Hold、再收方费 Hold；取消/失败双退；结清见本金专章。
 
 #### 一致性目标
 
@@ -391,7 +408,7 @@ Quartz.Job
 | **C1** | 否定「T0001 不进 Cross」；要旧+新兼容 | **B**：T0001 可进 Cross；本金/CrossFee 同一规则；MatchingFee 不记（C6）。Local 另测回归 |
 | **C2** | 同意 | **A + 区间 A2**：平台改生效费率免审即时生效；区间全局表 |
 | **C3** | 否定「只跨一个」；直接跨多个 | **改定为 A**：读 `MaxTenantsPerOrder`（默认 3）；一笔代付可拆多对手租户；每跨一段写一条 Cross 索引+撮合单，累加 `CrossMatchedAmount` |
-| **C5** | 同意 | **A**：匹配成功预扣收方；取消时退回预扣；完成付方入账 |
+| **C5** | 同意 | **A**：匹配成功预扣收方费；取消退预扣；完成付方入账费。本金对称见专章（先本金后费） |
 | **C4** | **A** | Cross 订单**强制平台审**（忽略两侧 ReviewOwner）；租户自审接口对 Cross 返回 403 |
 | **C7** | 要按原型举例弄懂 | **按下方例表锁定 A**（最低费率要求）；例表不对再改 |
 | **C8** | 公共订单索引（账变在公共钱包同库） | 索引定位/列表 ES；本金与费用均走租户钱包 |
@@ -674,7 +691,7 @@ bool mode_ok = ModeAllows(cfgW, R) && ModeAllows(cfgR, W); // 双向都要允许
 
 | 选项 | 匹配成功时 | 二审成功时 | 取消/失败时 | 新账变 SubType（建议名） | 验收 |
 | --- | --- | --- | --- | --- | --- |
-| **A（建议）** | **预扣**：收方 `Balance -= fee`（乐观锁）；流水 `CrossFeeHoldDebit`；公共索引记 `FeeHoldAmount/FeeHoldLedgerId`；余额不足 → **本次 Cross 匹配失败**（回退锁定，可试下一候选） | 收方预扣转为实扣确认（或保持已扣）；付方 `CrossFeeCredit +fee`；标 `FeeSettleStatus=Settled` | 收方 `CrossFeeHoldRefund +fee`；付方不入账 | 见左 | 余额不足单不会卡在「已撮合待付款」却无法结算；取消后收方余额恢复 |
+| **A（已定）** | **预扣**：收方 `Balance -= fee`；流水 `CrossFeeHoldDebit`；索引 `HoldAmount`/`HoldLedgerId`；余额不足 → 本段失败可换候选。本金 Hold 在费之前（专章） | 费：付方 `CrossFeeCredit`；`FeeSettleStatus=Settled`。本金：收方 Credit（专章） | 费 `CrossFeeHoldRefund`；本金双退见专章 | 见左 + 专章 SubType | 不足不成交；取消双退 |
 | **B** | 只校验 `Balance >= fee`，**不扣** | 收方 `CrossFeeDebit`；付方 `CrossFeeCredit`；若此时余额不足 → `FeeSettleStatus=Failed` + 告警人工 | 无需退回预扣 | `CrossFeeDebit/Credit` | 匹配多、事后余额被掏空时出现 Failed 单 |
 
 **钱包担保与停撮合**：沿用现逻辑 `Balance<0` 停撮合。
@@ -825,7 +842,7 @@ CrossSyncState, CreatedTime, CompletedTime
 2. **先收方库**：扣减代付剩余可撮金额 + 插/更 `HxOrderMatching`（`MatchScope=Cross`）+ 本地事务提交  
 3. Outbox：`CreatePeerRechargeSide`  
 4. 消费者 **付方库**：写充值侧 matching/关联；失败重试；超限 → 收方补偿释放 + 索引 `CrossSyncState=Conflict`  
-5. 公共库在收方成功后的同一步（见 §4.10）：索引 `PendingPeer` + **预扣** + Outbox `CreatePeer`；付方 Job 成功 → `MatchedBoth`/`Normal`；**付方入账在二审通过后**（C5），不是等双侧写完才首次扣款  
+5. 收方成功后：先钱包双 Hold（本金→费），再公共库索引 `PendingPeer` + Outbox `CreatePeer`（预扣与索引不同事务，见 §4.10 / 本金专章）；付方 Job 成功 → `MatchedBoth`/`Normal`；审过后再结清费入付方、本金入收方
 
 | 选项 | 说明 |
 | --- | --- |
@@ -1079,7 +1096,7 @@ C14= 采用 / 修改说明
 
 ### 4.10 Saga + 公共库 Outbox + Job（实现规格）
 
-本节把 C13/C16 落到 **类、表、状态、命令、Job 算法**；实现时以本节为准，§4.4 / 澄清·C13 是原则摘要。
+本节把 C13/C16 落到 **类、表、状态、命令、Job 算法**。Outbox/Saga 以本节为准；**本金+费钱包时序、SubType、Conflict/孤儿**以 `cross-tenant-principal-wallet-clearing.md` 为准（与本节冲突时改本节）。
 
 #### 4.10.1 三件套各自干什么（不要混）
 
@@ -1089,7 +1106,7 @@ C14= 采用 / 修改说明
 | **Outbox（待办表）** | 公共库里「下一步要做的命令」行；与**同一步的公共库业务**同事务写入 | 不是 MQ；不替代现网入撮合 Rabbit | 表 `hx_cross_match_outbox` |
 | **Job（消费者）** | Quartz 定时扫 Pending、原子领取、按命令 `RunAsTenant` 执行、标成功/重试/失败 | 不是撮合主流程；不在 MerchantApi 同步等对端写完 | `HX.Matching.Quartz.Job` → `CrossMatchOutboxProcessor` |
 
-**一句话**：撮合主流程只保证「收方库落库 + 公共索引/预扣/Outbox 落库」；对端库、审单同步、补偿、ES 投影一律变成 Outbox 命令，由 Job 最终一致执行。
+**一句话**：撮合主流程保证「收方库落库 → 钱包双 Hold（本金后费，独立事务）→ 公共索引+Outbox 同事务落库」；对端库、审单同步、补偿、ES 由 Job 最终一致执行。
 
 #### 4.10.2 对齐现网写法（证据）
 
@@ -1114,12 +1131,14 @@ ServiceCore/MultiTenant/CrossMatch/
   CrossMatchOutboxProcessor.cs      # ProcessPending + Claim + 分发
   CrossMatchOutboxHandlers/
     CreatePeerHandler.cs            # 付方库写对端
-    ReleaseReceiverHandler.cs       # 补偿：释放收方额度 + 退预扣
+    ReleaseReceiverHandler.cs       # 补偿：释放收方额度 + 退本金Hold + 退费Hold
     SyncPeerStateHandler.cs         # 审单/完成态同步对端
     CancelPeerHandler.cs            # 取消对端
-    SettleWalletHandler.cs          # 预扣转实扣 / 退回（若与匹配步拆开）
+    SettleWalletHandler.cs          # 结清：费入付方 + 本金入收方 / 退差额
     UpsertEsHandler.cs              # 可选：调现有 OrderEs 同步
-  CrossMatchReconcileService.cs     # 对账扫描 → Conflict / 补投 Outbox
+  CrossMatchPrincipalSettleService.cs # 本金 Hold/Refund/Credit/Reverse（本金专章）
+  CrossMatchReconcileService.cs     # 对账 → Conflict 告警 / 补投 Outbox
+  CrossMatchOrphanHoldReconciler.cs # 无索引孤儿：费+本金自动退
 
 Model/.../HxCrossMatchIndex.cs      # 公共索引 + SagaState
 Model/.../HxCrossMatchOutbox.cs     # Outbox 实体（IPublicDbEntity）
@@ -1148,7 +1167,8 @@ Sql/multi-tenant/
 | `Amount` / `SettleRate` / `FeeAmount` | 金额与费率快照 |
 | `SagaState` | 见下表状态机（编排用） |
 | `CrossSyncState` | 与订单列对齐：`Normal/PendingPeer/Settling/Conflict/Cancelling`（运营/对账用） |
-| `HoldLedgerId` / `HoldAmount` | 预扣流水引用（C5） |
+| `HoldLedgerId` / `HoldAmount` | 费预扣流水引用（C5） |
+| `PrincipalHoldLedgerId` / `PrincipalHoldAmount` / `PrincipalAmount` / `PrincipalSettleStatus` | 本金预扣与结清（见本金专章 §5） |
 | `CreateTime` / `UpdateTime` / `Version` | 乐观并发；Handler 更新索引时带 Version |
 
 唯一约束建议：`(WithdrawalTenantCode, WithdrawalOrderId, CrossMatchId)`；列表索引：`SagaState + UpdateTime`。
@@ -1178,7 +1198,7 @@ hx_cross_match_outbox（公共库）
 - `IX_cross_outbox_poll`：`(Status, NextRetryTime, Id)` 供 Job 拉取  
 - `UQ_cross_outbox_idem`：`(Command, TargetTenantCode, BizKey, Version)` 防重复入队  
 
-**入队铁律**：Outbox 行必须与**同一步公共库写入**（索引变更、钱包预扣等）在**同一 SqlSugar 事务 / 同一连接**提交。租户库已提交、公共库未提交的窗口，靠对账 Job 修补（见 4.10.10），不要幻想 2PC。
+**入队铁律**：Outbox 行必须与**同一步公共库索引写入**在同一 SqlSugar 事务提交。**钱包预扣不在该事务内**（先本金 Hold、再费 Hold，各自钱包事务；见本金专章 §3、F.10）。租户库已提交、公共库未提交的窗口，靠对账 Job 修补（见 4.10.10）。
 
 #### 4.10.6 Saga 状态机（`SagaState`）
 
@@ -1190,10 +1210,12 @@ PendingPeer ──────── Outbox: CreatePeer
   │ Job 付方库写成功
   ▼
 MatchedBoth ──────── 可选 Outbox: UpsertEs；进平台审队列
-  │ 平台审终态（通过）
+  │ 平台审终态（通过；出售方优先成功后判失败也算通过，见 4.10.11a）
   ▼
-Settling ─────────── Outbox: SettleWallet（预扣转实扣；付方入账若未在预扣对称完成）
-  │ 钱包成功
+Settling ─────────── Outbox: SettleWallet
+  │                   费：付方 CrossFeeCredit；多预扣退收方
+  │                   本金：收方 CrossPrincipalCredit；多预扣退付方
+  │ 钱包成功（费+本金状态均 Settled）
   ▼
 Settled              终态；Outbox: SyncPeerState(Completed) + UpsertEs
 
@@ -1209,7 +1231,7 @@ Settled              终态；Outbox: SyncPeerState(Completed) + UpsertEs
 | Command | TargetTenant | 做什么 | 成功后索引 | 失败超限 |
 | --- | --- | --- | --- | --- |
 | `CreatePeer` | 付方 | 付方库插/更 matching+充值关联；幂等键=CrossMatchId | → `MatchedBoth`；可再入队 `UpsertEs` | 入队 `ReleaseReceiver`；索引仍 PendingPeer 直至补偿成功或 Conflict |
-| `ReleaseReceiver` | 收方（+公共） | 释放收方剩余额/`CrossMatchedAmount`；钱包预扣退回；索引 Cancelled 或 Conflict | → `Cancelled` 或 `Conflict` | → `Conflict` + 告警 |
+| `ReleaseReceiver` | 收方（+公共） | 释放收方额度；**退付方本金 Hold + 退收方费 Hold**；索引 Cancelled 或 Conflict | → `Cancelled` 或 `Conflict` | → `Conflict` + 告警（Held 不自动退，人工） |
 | `SyncPeerState` | 对端租户 | 把审单/完成/失败态写到对端订单与 matching | 不改 Saga 主态（已 Settled/Cancelled） | 重试；对账扫 |
 | `CancelPeer` | 对端 | 对端取消；与发起侧 `CrossCancelRequested` 配对 | → `Cancelled`（两侧都完） | Conflict |
 | `SettleWallet` | PUBLIC | 预扣转实扣、付方可得入账（若拆步）；Ledger 幂等 `OrderNo=CrossMatchId` | → `Settled` | 重试；Settling 超时对账 |
@@ -1229,18 +1251,20 @@ CrossMatchCoordinator.TryMatchAsync
   │     扣 RemainMatchingAmount / 加 CrossMatchedAmount
   │     写 HxOrderMatching MatchScope=Cross, CrossSyncState=PendingPeer
   │     提交
-  │3. 公共库本地事务（失败则依赖对账；见 4.10.10）：
-  │     发号 CrossMatchId
-  │     插 hx_cross_match_index SagaState=PendingPeer
-  │     钱包预扣 Hold（C5；Ledger 唯一键防重）
+  │3. 预检：付方余额够本金；收方余额够费 —— 不够则回滚②，试下一候选
+  │4. 钱包事务：付方 CrossPrincipalHoldDebit（先本金）
+  │5. 钱包事务：收方 CrossFeeHoldDebit（后费；失败则退④）
+  │6. 公共库本地事务（失败则双 Refund + 回滚②；见 4.10.10 / F.10）：
+  │     发号 CrossMatchId（若未提前发号则此处发）
+  │     插 hx_cross_match_index（含费+本金 Hold 字段）SagaState=PendingPeer
   │     插 outbox CreatePeer (Target=付方, BizKey=CrossMatchId)
   │     提交
-  │4. 返回撮合主流程：本侧已匹配；对端稍后由 Job 补齐
+  │7. 返回撮合主流程：本侧已匹配；对端稍后由 Job 补齐
   ▼
 Job_CrossMatchOutbox（秒级）
   Claim CreatePeer → RunAs(付方) 写对端
   成功：索引 MatchedBoth + CrossSyncState=Normal；写平台审队列（C4）
-  失败：重试 → 超限入队 ReleaseReceiver
+  失败：重试 → 超限入队 ReleaseReceiver（退本金+退费+释放额度）
 ```
 
 **撮合主流程不 await 付方库。** 商户下单接口/撮合消费只感知收方侧成功。
@@ -1280,6 +1304,29 @@ Job_CrossMatchOutbox（秒级）
 - **审单（C4）**：平台审通过/拒绝只改公共审队列 + 主侧（约定收方）订单态，同事务入队 `SyncPeerState`；通过后再入队 `SettleWallet`（若预扣需转实扣）。  
 - **取消/超时**：发起侧标 `CrossCancelRequested` + 索引 `Cancelling` + Outbox `CancelPeer`；若仍 `PendingPeer`（对端未建）则 `ReleaseReceiver` 即可。  
 - **多段（C3）**：每段独立 `CrossMatchId`、独立 Outbox 行；一段 Conflict 不回滚已 `Settled` 段。
+
+#### 4.10.11a 凭证审单终态与撮合费（2026-12-04 已定：对齐本租户审单）
+
+原则：跨租户单的审单流程、订单处理与本租户撮合完全一致（`OrderMatchingReviewService` 一审 / 二审 / 终审，原型「撮合争议终审（V2）」即终审）；**撮合费跟着代付实际成交金额走**。
+
+进入终审的情况与本租户一致：一审判出售方优先成功或不判定；一审成功、二审失败；二审判出售方优先成功或不判定；超时或商户查单机器人转终审。
+
+| 审单结论 | 双方订单（同本租户） | 跨租户撮合费 |
+| --- | --- | --- |
+| 判定双方成功（一审 / 二审 / 终审） | 两边都成功 | 全额结算：收方预扣转给付方 |
+| 判定双方失败（前面没有出售方优先成功） | 两边都失败 | 不结算：走取消，预扣全额退回收方 |
+| 一审 / 二审判出售方优先成功 | 代付先成功，支付单等终审 | 先不结算也不退，等终审 |
+| 终审判出售方优先成功 | 代付成功，流程结束 | 全额结算 |
+| 出售方优先成功后，终审判失败 | 只把支付单做失败，撮合单和代付单保持成功 | 全额结算（代付已成交） |
+| 终审部分成功（前面没有出售方优先成功） | 按审核金额成功 | 按 审核金额 × 结算费率快照 结算（舍入同预扣），多预扣的部分退回收方 |
+| 出售方优先成功后，终审部分成功 | 代付已全额成功，支付单按审核金额成功 | 全额结算（代付已全额成交） |
+
+实现落点：
+
+- `OrderMatchingReviewService.FinalReviewAsync`：失败分支带「此前是否出售方优先成功」；部分成功分支带审核金额；终审出售方优先成功分支补上跨租户通知。
+- `CrossMatchReviewBridge`：此前已出售方优先成功的失败按通过处理；部分成功时把索引 `FeeAmount` 改成实际撮合费（不超过 `HoldAmount`），与改 `Settling`、入队 `SettleWallet` 同一事务。
+- `CrossMatchFeeSettleService.SettleAfterReviewAsync`：只处理 `Settling`；付方入账 `FeeAmount`，`HoldAmount - FeeAmount > 0` 时用 `CrossFeeHoldRefund` 退回收方；更新索引带 `Version` 和 `SagaState=Settling` 条件。
+- 不加表、不加字段：`HoldAmount` 记预扣，`FeeAmount` 记最终结算额。
 
 #### 4.10.12 与现网消息的边界
 
@@ -1384,16 +1431,16 @@ flowchart TD
   C -->|都开了| D[去别的租户池里找单]
   D -->|找不到| CH
   D -->|找到了| E[① 先在收方自己库里<br/>扣掉可撮合额度<br/>记下跨租户撮合单]
-  E --> F[② 再在公共库<br/>生成跨租户单号<br/>登记订单索引<br/>先扣一笔撮合费预扣<br/>写下待办：去付方建单]
+  E --> F[② 预检余额后<br/>先付方本金预扣<br/>再收方撮合费预扣<br/>再写公共索引+待办]
   F --> G[撮合这边先返回成功<br/>不用等付方库写完]
   G --> H[后台定时任务<br/>来取待办]
   H --> I[到付方库<br/>把对端订单也建好]
   I -->|建成功| J[两边都齐了<br/>进入平台审凭证]
-  I -->|多次重试仍失败| R[回滚：退回收方额度<br/>退回预扣的钱]
+  I -->|多次重试仍失败| R[回滚：退收方额度<br/>退本金Hold+退费Hold]
   R --> X[这笔跨租户作废<br/>或标成需人工处理]
   J --> K{平台客服审凭证}
-  K -->|通过| S[扣成正式费用<br/>并把结果同步到两边订单]
-  K -->|拒绝或超时取消| Q[取消两边订单<br/>并退预扣]
+  K -->|通过| S[结清本金入收方<br/>结清费入付方<br/>同步两边订单]
+  K -->|拒绝或超时取消| Q[取消两边订单<br/>并双退预扣]
   S --> T[全部结清]
   Q --> U[已取消]
 ```
@@ -1839,7 +1886,7 @@ flowchart TD
 | S2 | `CrossScanMaxTenants` | 默认 **20**；截断接受 |
 | S3 | 配置保存 Google 验证码 | **跟现网敏感保存一致**，不单开通道 |
 | S4 | 代付列表撮合类型 | **后端字段本版就出**；前端菜单是否标 V2 不挡 |
-| S5 | 已结清冲正 | 撮合费与商户本金**分开**走现网争议/冲正入口；幂等键 `CrossMatchId` |
+| S5 | 已结清冲正 | 租户钱包本金 Reverse* 自动冲；撮合费按产品-争议费；商户账现网入口；三套分开；幂等键 `CrossMatchId` |
 | S6 | 通知 | 仅变更记录+站内信（产品-通知） |
 
 ### E.3 白名单 / 挂单方向（实现断言）
@@ -1869,3 +1916,495 @@ flowchart TD
 - [ ] 不引入 CAP/MassTransit  
 
 **方案 + 可编码契约成册：已落地。** 下一动作：`@@TL` 将两份 YAML 标 `approved` 后按 §7 拆任务开写。
+
+---
+
+## 附录 F · 上线前必修问题修复方案（2026-12-04 @@X，P1–P5 已拍板；代码已改、编译通过，真实库场景验证未执行，见 F.19）
+
+总原则（ADR-2026-12-04-hx-matching-cross-not-break-local）：**跨租户撮合不能影响本租户撮合的原有逻辑**。共享方法里只加「是跨租户单才走」的分支，分支判断放在本租户单任何副作用之前；本租户路径不多查库、不多加锁、不改异常行为；抽公共方法算改本租户代码，要先拍板（本附录只有 P3 一处，已拍板）。
+
+每条都写：现状（代码证据）→ 方案 → 本租户是否受影响 → 怎么验证。
+
+### F.0 先说清：两侧数据现在长什么样
+
+| 数据 | 收方库（代付方） | 付方库（代收方） |
+| --- | --- | --- |
+| 撮合单 | 撮合时写，单号 A（`CrossMatchCoordinator.TryOneAsync`） | 待办 `CreatePeer` 补写，**另一个单号 B**（`CrossMatchCreatePeerHandler`） |
+| 审单记录 | 撮合时写一份 | `CreatePeer` 再写一份 |
+| 代收单 | 无 | 有；`MatchingOrderIds` 先写 A、`CreatePeer` 后改成 B；付款凭证在这里 |
+| 代付单 | 有 | 无 |
+
+总后台审单列表 `PlatformReviewQueryService.QueryPageAsync` 逐个租户库扫审单记录，所以**一笔跨租户单在列表里出现两条**，点哪条就在哪个库里执行审单。
+
+### F.1 审单入口和审单回调跨库（最高优先级）
+
+**现状**
+
+- 审单通过走 `EnterPriseMatchingCallbackHandler.RechargeOrderSuccessCallbackProcess`：先在当前库查代收单，再在当前库查撮合单 → 查代付单 → 判断代付单是否全部撮合成功 → 代付完成 + 商户回调。
+- 在收方库那条审单记录上审：代收单不在这个库，直接返回「支付订单不存在」，审单做不下去。
+- 在付方库那条审单记录上审：`RechargeSuccessProcess` 先发出代收商户入账消息（MQ，按单号和明细类型幂等），再开事务；事务里第一步就在付方库查代付单，查不到抛「获取提款订单信息失败」并回滚。结果是**代收商户已入账、代收单仍是审核中、撮合单和审单记录都没变**；再审一次还是同样失败（入账消息幂等不会重复加钱），这笔单永远走不完。
+- 失败走 `RechargeOrderFailCallbackProcess` → `RechargeOrderFileCallbackProcess_NXH`：在当前库查代付单还额度，付方库查不到，返回「对应的撮合 提款单不存在」，代收单失败也做不成。
+- 出售方优先成功走 `RechargeOrderPrioritizeSuccessCallbackProcess`，先处理代付一侧，同样跨库。
+- `CrossMatchSyncPeerStateHandler` 只改对方库撮合单和审单记录的状态，不做代付完成、商户回调这些业务动作。
+
+**方案**
+
+1. **审单只在付方库（代收方）做**（P1 已同意）：一笔跨租户撮合在总后台只算一条审单；凭证、代收单、付款人都在付方库，本租户回调的代收一侧原样可用；审单详情要展示收款人、收款账号时从收方库或公共索引读，不另存审单。
+   - `CrossMatchCoordinator` 不再给收方库写审单记录（收方撮合单照写）。
+   - 付方库审单记录由 `CreatePeer` 写，写好前（两侧未对齐）本来就不可审。
+    - ~~已有测试数据清理~~：作废，没有历史数据。
+2. **回调按两侧拆开**，本租户方法只加跨租户分支，不改本租户走法：
+   - 代收一侧（付方库，同步做）：照用本租户回调；在「查撮合单 → 查代付单」那一步之前判断撮合单是跨租户单，就不在本库查代付单、不还代付额度、不发撮合池消息。
+   - 代付一侧（收方库，异步做）：新增待办命令「完成收方」，在收方库把撮合单 A 改成功，再判断「代付单下所有撮合单成功金额 = 代付金额」→ 代付完成 + 商户回调。失败由取消链路（F.2）还收方额度。
+     - 改 A 时带 `State = 交易中` 条件并看影响行数；写 `ActualAmount`（部分成功写审核金额，`Amount` 不动）。收方代付单的自动推送、供应商整单判断、过期剩余金额都按 `ActualAmount` 算（F.16）。
+     - 「代付单是否全部完成 → 代付完成 + 商户回调」从本租户回调里**抽成公共方法**（P3 已拍板），本租户和「完成收方」都调它。抽出来的方法对本租户单的结果、查库次数、锁、异常要和原代码一致；本租户原调用点只换成调用它；抽之前先补本租户回归场景（全部成功、部分成功、出售方优先成功），抽完跑同一套对比。
+   - 出售方优先成功：付方库不动代收单，只入队「完成收方」；终审再按本租户 `OnlyRecharge*` 只处理代收一侧。
+3. 撮合费结算时机不变：审单最终结果出来后入队结算（4.10.11a）。「完成收方」和「结算」都是待办命令，失败重试，超限标异常待人工。
+
+**F.1 补充：本租户审单成功时代付一侧做了什么（代码核对，2026-12-04）**
+
+本租户代收、代付在同一个库，代付一侧的改动和代收一侧在**同一个事务**里做完。跨租户要把其中代付一侧的部分原样搬到收方库的「完成收方」里。
+
+| 审单结果 | 本租户代码 | 代付一侧在事务里改了什么 | 事务提交后 |
+| --- | --- | --- | --- |
+| 成功（一审 / 二审 / 终审） | `RechargeOrderSuccessCallbackProcess` → `RechargeSuccessProcess(isPieceSuccess: false)` | ① 插一条代付交易流水 `HxOrderTransaction`（`OrderType = Withdrawal`、`MatchingOrderId` = 撮合单号、`Fee` = 代收单手续费、`OrderAmount` = 代付金额、`MatchingAmount` = 撮合金额）；② 撮合单 `Reviewing → Success`，写 `ActualAmount`、`Fee`、`CompletionTime`；③ 代付单 `ActualAmount += 撮合金额`（条件：代付单交易中） | 代付单下成功撮合单的 **`Amount` 合计** = 代付金额 → `WithdrawSuccessProcess` + 代付商户回调 |
+| 终审部分成功 | 同上，`isPieceSuccess: true` | 同上，但金额都用审核金额：撮合单 `ActualAmount` = 审核金额，`Fee` = 代收手续费 × 审核金额 / 撮合金额；代付单 `ActualAmount += 审核金额` | 同上。完成判断用的是撮合单 `Amount` 不是 `ActualAmount`，所以**部分成功的撮合单也算这部分已完成**：全部撮合单成功后代付单照样成功，`ActualAmount` 小于代付金额；差额**不还撮合池、不还剩余额度、不自动退代付商户**，商户回调和 TG 通知按部分成功发 |
+| 出售方优先成功 | `RechargeOrderPrioritizeSuccessCallbackProcess` | ① 插代付交易流水（`Fee` = 撮合单 `Fee`、`MatchingAmount` = 撮合金额）；② 撮合单改 `Success`、`ActualAmount` = 撮合金额（全额）；③ 代付单 `ActualAmount += 撮合金额`；代收单不动 | 同上完成判断 |
+| 优先成功后终审成功 / 部分成功 / 失败 | `OnlyRechargeOrderSuccessCallbackProcess` / `OnlyRechargeOrderFailCallbackProcess` | 只改代收单，代付一侧不动 | — |
+| 失败 / 取消 | `RechargeOrderFileCallbackProcess_NXH` | 撮合单改失败或取消；代付单 `RemainMatchingAmount += 撮合金额`、`SubOrderCount -= 1`（按旧值做条件更新，超出代付金额或子单数为负就回滚）；已计佣的做佣金冲正 | 发撮合池消息：`MatchingAmount` / `RemainMatchingAmount` = 撮合金额、`SubOrderCount = 1` |
+
+**「完成收方」照这张表做（收方库、收方租户上下文、一个事务）**
+
+- 入参：跨租户单号、收方撮合单号 A、结果类型（成功 / 部分成功 / 出售方优先成功）、成交金额（成功和优先成功 = 撮合金额，部分成功 = 审核金额）、代收单手续费（部分成功按比例折算后的值）、付款时间。
+- 事务内：插代付交易流水（字段同上表）→ A 改 `Success`（条件：A 是交易中或审核中，看影响行数）并写 `ActualAmount`、`Fee`、`CompletionTime` → 代付单 `ActualAmount += 成交金额`（条件：代付单交易中）。
+- 提交后：调抽出来的公共方法（P3）——按成功撮合单 `Amount` 合计判断整单完成 → `WithdrawSuccessProcess` + 代付商户回调。
+- 部分成功的差额和本租户一样：不还池、不还额度、不退款。撮合费按审核金额结算（4.10.11a），预扣多出的部分退回收方（F.7）。
+- 优先成功之后的终审只在付方库改代收单，不再入队「完成收方」。
+- 重试：事务里先改 A（带状态条件），影响行数为 0 说明已经做过，跳过流水和代付单两步，只重跑完成判断。代付交易流水实体上声明了唯一索引 `(OrderId, MatchingOrderId)`（`HxOrderTransaction` 的 `SugarIndex`），但 `Sql/multi-tenant/init/T0002_01_init_db.sql` 只建了主键，库里有没有这个索引取决于是否跑过建表同步，所以**防重以 A 的状态条件为准，不依赖索引**；验证时顺带查开发库有没有这个索引。
+- 失败、取消不走「完成收方」，走收方释放（F.2），代付单字段照上表最后一行改，撮合池按 F.3。
+
+**本租户影响**：本租户回调方法里多一个跨租户判断，本租户单判断不成立直接走原代码；判断要用的撮合范围字段放进原来那次查询里，不加查询。
+
+**验证**：在付方库做一审通过、一审失败、出售方优先成功 + 终审成功 / 失败 / 部分成功共 5 个场景，核对两侧撮合单、代收单、代付单状态，代收商户、代付商户资金明细，商户回调记录，钱包三种账变；再跑同样 5 个场景的本租户单，结果和改之前一致。
+
+### F.2 代收单失败、取消、超时（跨租户单现在取消不了）
+
+**现状**：下面几处都在当前库查代付单、还额度、发撮合池消息（`ApiStoreAMessage`）。在付方库处理跨租户代收单时查不到代付单：
+
+| 入口 | 位置 | 现在的结果 |
+| --- | --- | --- |
+| 审单失败 / 人工失败 | `RechargeOrderFileCallbackProcess_NXH` | 返回失败，代收单失败做不成 |
+| 代收单超时 | `Job_RechargeOrderTimeout`（内循环分支） | 查不到代付单直接 `continue`，**代收单永远不过期**，收方额度一直占着 |
+| 连续拉单自动取消旧单 | `UserConsumerHostedService.CancelOrder` | 按代收单号查到付方撮合单 B，再在本库查代付单查不到，直接 `continue`：旧代收单不取消，收方额度一直占着 |
+| 人工取消已过期的撮合代收单 | V2 `OrderRechargeV2ApplicationService.Ops.CancelAsync`、V1 `HxOrderRechargeController.CancelOrder` | 本库代收单和 B 改取消，但还池消息带的是收方代付单号、发在付方租户，代付单日志也写进付方租户；**收方库额度、撮合池、预扣都没还** |
+| 人工改状态（成功 / 取消） | V2 `Ops.ProcessAsync`、V1 `ProcessOrder` | 撮合单交易中时直接返回「已弃用」，本租户和跨租户一样，不改 |
+| 成功后人工改失败 | `OrderRechargeService.ManualFailed` | 只改代收单（要求撮合单已成功），不碰代付单和撮合池，本租户和跨租户一样，不改 |
+
+另外，跨租户单只在审单失败时会取消（`NotifyCrossTerminalAsync`），超时和取消都没接上。
+
+**方案**：表里标了问题的入口（审单失败、代收单超时、连续拉单取消、人工取消过期单），遇到跨租户撮合单时：
+
+- 本库只把代收单、付方撮合单 B、审单记录改成取消或失败（同本租户的状态值）；
+- 不碰代付单、不发撮合池消息；
+- 调 `CrossMatchCancelService.RequestCancelAsync`，由收方释放链路还代付额度和撮合池、退预扣。
+
+**本租户影响**：每个入口多一个跨租户判断。**V1 宿主（`HX.Matching.Admin.WebApi`）的手工改状态也要加这个判断**，因为 T0001 可以参与跨租户撮合（C1=B）；和「V2 不改 V1」的约定冲突，P2 已拍板允许，只加跨租户判断，本租户单不变。
+
+**验证**：跨租户代收单分别超时、用户取消、人工失败，检查代收单为取消或失败、收方代付单剩余额度和子单数还回去、收方撮合池额度还回去、预扣已退；本租户单同样操作结果不变。
+
+### F.3 跨租户扣额度后没更新撮合池，导致本租户撮合跟着出错
+
+**现状**：
+
+- `CrossMatchCoordinator` 只在收方库扣了代付单剩余额度，没更新收方租户的 Redis 撮合池。
+- 本租户撮合按池里的额度选代付单（`IsStillMatchable(latestInPond, …)`），数据库那步带额度条件（`RemainMatchingAmount >= 金额`），所以不会超扣。但会抛「修改订单单失败」，这笔代收单就转去走渠道；而且本租户写回池时用的就是虚高的那份值（`selectedOrder = latestInPond` 后加减），**偏差会一直留在池里**。
+- 收方释放 `CrossMatchReleaseReceiverHandler`、回滚收方 `CrossMatchReceiverCompensation` 只还库里的额度，不还池。
+
+**方案**：
+
+- 跨租户扣额度提交后、释放代付单锁之前，在收方租户上下文按本租户同样的字段更新池：子单数 +1、已撮合金额增加、剩余金额减少、固定金额追加已撮合明细；用锁内回读的池内最新值，同本租户。
+- 释放和回滚收方时，在收方租户上下文发和本租户失败回调一样的撮合池消息来还池；本租户失败回调不看代付单是否已终态，这里也不额外加条件（F.16）。
+- `ApiStoreAMessage` 怎么找租户（2026-12-04 已查清）：
+  - 消息体不带租户编码，租户放在 MQ 消息头 `x-tenant-code` 里：`RabbitMqPublisher.EnsureTenantHeader` 发消息时按当前 `TenantContext` 自动写头，多租户开着时没有租户上下文直接抛异常、不发。
+  - 消费端 `RabbitMqConsumerHostedServiceBase` 用 `TenantMessageHeaders.RunWithHeaderAsync` 按消息头切到这个租户再处理；`ApiOrderConsumerHostedService` 里的代付单锁（`TenantCacheKey.Build`）和撮合池键（`OrderMemoryStoreServices` 全用 `TenantCacheKey.Build`）都跟着当前租户走。
+  - 结论：**在谁的租户上下文里发，就改谁的撮合池**。现在 `CancelAsync` / V1 `CancelOrder` 在付方租户发收方代付单号的消息（F.2 表里那一行），改的是付方租户的池，池里没有这张代付单，等于没还。跨租户还池要在 `RunAsTenantAsync(收方租户)` 里发。
+  - 消费端行为：池里没有这张代付单（已终态出池、已过期出池）就什么都不做；代付单已过期也不改；`SubOrderCount = 0` 时出池。所以收方释放晚到、代付单已经结束时发还池消息是安全的，和本租户失败回调一致，不用额外加条件。
+- 跨租户扣额度更新池：照本租户撮合（`MatchmakingService` 约 2322–2342 行）在锁内**直接改池**，不走消息——在 `RunAsTenantAsync(收方租户)` 里 `GetAsync` 回读池内最新值，有这张代付单才改：`SubOrderCount + 1`、`MatchingAmount + 金额`、`RemainMatchingAmount − 金额`，固定金额用 `FixedMoneyPlan.AppendMatched` 追加，然后 `UpdateAsync`。池里没有就不改（和本租户一样，池里没有本来就撮不到）。
+- 锁要同一把（2026-12-04 已核对 `TenantCacheKey`）：`BuildFor(租户)` 固定拼 `t:{租户}:`（首租户不加前缀）；`Build` 按当前上下文拼，只有上下文 `CacheKeyMode = Prefixed` 时才是 `t:{租户}:`，否则不加前缀。两者在大多数情况下一样，但不是代码上保证的。做法：跨租户代付单锁改成**进入 `RunAsTenantAsync(收方租户)` 之后再用 `TenantCacheKey.Build` 拿锁**，和本租户、撮合池消费端走同一个函数，不再依赖两种拼法碰巧一致。
+
+**本租户影响**：只改跨租户代码；修好后本租户撮合不再因为池额度虚高选错单。
+
+**验证**：同一张代付单先被跨租户撮合一笔，再被本租户撮合，核对池和库的剩余额度一致、本租户撮合成功；跨租户取消后池额度还回去。
+
+### F.4 撮合主流程里跨租户成功后再出错，代收单会被派两次
+
+**现状**：`MatchmakingService` 跨租户分支，`TryMatchAsync` 成功后更新代收单没带状态条件、也不看影响行数；这之后任何异常都被 `catch` 记一条警告，然后走后面的「未匹配 → 原渠道」。结果是收方已扣额度、已预扣，代收单又被派到渠道。
+
+**方案**：
+
+- 更新代收单带状态条件（同 `CreatePeer`：`None` / `NoneCode` / `Processing`）并检查影响行数。
+- 用一个标记区分两段：`TryMatchAsync` 还没成功时出的异常，维持现在「记日志后走原渠道」；`TryMatchAsync` 已成功之后出的异常，先 `RequestCancelAsync` 撤销这笔跨租户撮合，再走原渠道。
+- 撤销要在 `CreatePeer` 之前生效，靠 F.5 的状态检查保证。
+
+**本租户影响**：本租户池未匹配后进跨租户、跨租户没成功后走原渠道的路径不变。
+
+**验证**：在跨租户成功后人为让代收单更新失败，检查跨租户被取消、额度还回去、代收单只走一次渠道。
+
+### F.5 写付方库可能把已取消的撮合重新建起来
+
+**现状**：`CrossMatchCreatePeerHandler` 只按跨租户单号查付方库有没有镜像，不看公共索引进度；索引更新整行写、不带版本号。取消在前、`CreatePeer` 在后时，会写出付方撮合单和审单记录，把索引改回「两侧已撮合」。
+
+**方案**：写付方库前读索引，只有「等付方库」才写；已是取消中或已取消就直接成功，不写。索引更新带版本号和「等付方库」条件；更新不到说明已被取消，交给取消链路清理付方库。
+
+**本租户影响**：无。
+
+**验证**：先入队取消再执行 `CreatePeer`，付方库不出现撮合单，索引仍是已取消。
+
+### F.6 结算中被取消，撮合费付两次
+
+**现状**：`CrossMatchCancelService` 只排除已结清和已取消；`CrossMatchReleaseReceiverHandler` 改索引时只排除已结清。结算中被取消，会退预扣，同时付方入账。
+
+**方案**：取消发起、收方释放、对账补取消三处都排除「结算中」，索引更新带版本号。审单通过和审单失败本来就互斥（审单记录按状态条件更新），这里只防并发补投。
+
+**本租户影响**：无。
+
+**验证**：结算中发起取消，钱包只有预扣 + 入账两笔，没有退回。
+
+### F.7 结算整行覆盖、不检查版本（工作区已改，未提交）
+
+**现状**：`SettleAfterReviewAsync` 不看进度，整行写回。
+
+**方案**：只处理「结算中」，按版本号更新；部分成功退回多预扣部分。代码已在工作区（`CrossMatchFeeSettleService`），随本附录一起评审，评审不过就还原。
+
+### F.8 跨租户候选没按支付方式过滤
+
+**现状**：`CrossMatchCandidateSelector` 的条件里没有支付方式；本租户是支付宝代收可配支付宝或银行卡代付，其余要同一支付方式（`MatchmakingService` 约 1854 行）。
+
+**方案**：候选条件照抄本租户这条规则。
+
+**本租户影响**：无。
+
+**验证**：支付宝代收不配到微信代付，银行卡代收不配到支付宝代付。
+
+### F.9 待办入队吞掉所有异常
+
+**现状**：`CrossMatchOutboxWriter` 用 `catch (Exception)` 吞掉所有异常，注释说是为了唯一索引冲突。入队失败时调用方以为成功，订单卡住。
+
+**方案**：只把唯一索引冲突（SQL Server 2601 / 2627）当作已入队，其余异常往外抛；调用方都在公共库事务里，抛出就回滚（撮合时回滚收方）。
+
+**本租户影响**：无。
+
+### F.10 预扣和索引不在同一事务；孤儿对账范围不对
+
+**现状**：
+
+- 预扣在钱包自己的事务里先提交，再开公共库事务写索引和待办。进程在两者之间崩掉，会留下没有索引的预扣。
+- 收方库已提交、公共库失败且回滚收方也失败时，只写一条异常线索；收方撮合单没有对账扫描。
+- `CrossMatchOrphanHoldReconciler` 对「已取消」和「异常待处理」都自动退预扣；「异常待处理」可能已经入账，退了会多给钱。
+
+**方案**：
+
+- 预扣并不进公共库事务（2026-12-04 已核对）：`TenantWalletService.ChangeAsync` 每次自己 `BeginTranAsync`，没有带外部事务的入参；要合并就得改钱包这个共享服务（所有钱包账变都走它），不划算。**保留「先预扣、再写索引」两步**，崩溃留下的「有预扣无索引」靠孤儿预扣对账（下一条）兜底。
+- 孤儿预扣对账只退「已取消且没有入账流水」的；「异常待处理」不自动动钱，告警给人工。
+- 收方孤儿：对账按开通跨租户的租户逐个扫收方库「等付方库」超过 10 分钟、公共库没有索引的跨租户撮合单，按回滚收方处理；每次限量。
+
+**本租户影响**：无。
+
+### F.11 跨租户撮合单的 `Fee` 和佣金字段被写成撮合费
+
+**现状**：
+
+- 本租户撮合单的 `Fee` 是代收单的商户手续费（`Fee = orderRecharge.Fee`）。跨租户两侧撮合单都写成撮合费（`Fee = feeAmount` / `p.FeeAmount`）。
+- `CommissionRate` / `CommissionAmount` 在本租户是平台佣金，跨租户写成撮合费率和撮合费（列表靠 `OrderCommissionListDisplay` 按撮合范围换文案）。
+- 代付单、代收单详情和列表（`OrderWithdrawalService`、`OrderRechargeService`）会把撮合单 `Fee` 当手续费展示和汇总。
+
+**方案**：两侧撮合单 `Fee` 按本租户含义写（代收单手续费）；佣金字段不再借用，撮合费另存跨租户专用字段（见 F.18 的 P5 查证结果）。
+
+**本租户影响**：无（只改跨租户写入的值）；但本租户的列表和汇总会因此显示正确。
+
+### F.12 本租户审单为跨租户通知多查一次库
+
+**现状**：审单服务一审 / 二审 / 终审成功或失败后都调 `NotifyCrossTerminalAsync`，它先按单号查一次完整撮合单，再判断是不是跨租户。本租户单每次审单都多一次查库（本轮终审出售方优先成功分支新加的调用也是这样）。
+
+**方案**：调用前先看审单方法里已经查到的撮合范围，本租户单不调用。
+
+**本租户影响**：去掉现有的多余查库，回到原来的样子。
+
+### F.13 数据库字段类型和契约不一致
+
+**现状**：租户库 `MatchScope varchar(10)`、代收单 `CrossSyncState varchar(20)`；契约 `DATA-HX-CROSS-MATCH-ENUMS.yaml` 要求状态类字段存 int。
+
+**方案**：
+
+- `MatchScope`：本租户代码已经写字符串 `"Local"`，改 int 要动本租户写入，**保留 varchar**，在契约里登记成例外。
+- 代收单 `CrossSyncState`：只有跨租户代码写，改成 int，和撮合单一致。
+
+**实施偏差（2026-12-04 开写时改定）**：代收单 `CrossSyncState` 也**保留 varchar**，一起登记为契约例外。原因：这一列在代收单实体 `HxOrderRecharge` 上是字符串、默认值 `Normal`，本租户建代收单时也会写它；代收单搜索文档和列表出参也是字符串。改 int 要动本租户建单写入、搜索文档、出参和全部月分表，违反 ADR「不影响本租户」。跨租户代码读写一律用枚举名字符串。
+
+### F.14 建表脚本默认值
+
+`Sql/public_baseline.sql`、`Sql/multi-tenant/public_baseline.sql` 第 5175 行 `MaxTenantsPerOrder DEFAULT (3)` 改成 0。
+
+### F.15 撮合主流程里跨租户的耗时
+
+**现状**：本租户池未匹配后先跑跨租户，再走原渠道。全部租户模式每次查库列目标租户（最多 20 个），租户是否启用的判断没缓存，每个目标租户还要读一次撮合池。开了跨租户的租户，代收单转渠道之前要多等这段时间。
+
+**方案**（P4 已拍板：沿用现有超时）：目标租户列表和租户状态加短缓存（同配置的 30 秒）；**不新加整段耗时上限**——本租户撮合主流程和跨租户分支原来都没有整段上限，只有各调用自己的超时（如商户缓存 Redis 读 200 毫秒软超时）。
+
+**本租户影响**：没开跨租户的租户不受影响；开了的租户少了每次查库列目标租户的耗时。
+
+### F.16 收方代付单自己的处理（2026-12-04 已逐个核对）
+
+**前提**：收方库的跨租户撮合单 A 在本租户代码眼里就是一条普通撮合单——`TransactionType = Gobetween`、带 `WithdrawalMerchantCode`、`RechargeOrderId` 是付方库的代收单号（本库没有这张代收单）。撮合后一直是「交易中」，直到「完成收方」改成功（F.1）或收方释放改取消（F.2）。跨租户撮合加锁用 `TenantCacheKey.BuildFor(收方租户, WithdrawOrderLockKey, 单号)`，和本租户代付单处理用的是同一把锁。
+
+**结论：这几种处理都不会去本库找代收单，也不会多还额度；钱算得对。** 要修的是提示文字、两处日志/凭证跨库、一处驳回链路，外加给 F.1 / F.3 加两条约束。
+
+| 处理 | 位置 | 遇到 A「交易中」 | A 结束后 | 要不要改 |
+| --- | --- | --- | --- | --- |
+| 人工处理失败（含 TG 机器人撤单） | `ProcessOrderService.ProcessOrder` 的 `Fail` 分支 | 拦住：「存在撮合中的撮合单，要先把充值单改为失败，充值单号 X」 | A 取消后照常失败：所有撮合单（含 A）改失败、全额退代付商户；不查代收单 | 改提示（见下） |
+| 人工部分成功 / 成功 | 同上 `Success` 分支 | 拦住 | 用运营输入的成功金额，不看撮合单金额；不查代收单 | 改提示 |
+| 人工推供应商 / 推撮合池 / 贴群代付 | 同上 `PushToSupplier` / `PushToNXH` / `PushToTGgroup` | 拦住 | 推送金额 = 代付金额 − 成功撮合单实际金额 − 供应商成功金额，A 成功时按实际金额算进去 | 改提示 |
+| 超时、尾数自动推供应商 | `Job_WithdrawalTimeOut`、`Job_WithdrawalMantissa` | 跳过本单 | 同上算推送金额；A 部分成功（实际金额 < 金额）时转人工，和本租户一致 | 不改 |
+| 供应商回调判断整单完成 | `EnterPriseMatchingCallbackHandler.WithdrawOrderCallbackProcess` → `GetSuccessAmountSum` | — | 成功撮合单实际金额（含 A）+ 本次供应商金额 = 代付金额才算整单完成 | 不改 |
+| 代付过期出池 | `DataTimeOutService` → `WithdrawTimeOutProcess` | 跳过本单 | 剩余金额 = 代付金额 − 成功撮合单金额，发出池消息；跨租户撮合前也会检查过期时间 | 不改 |
+| 代付整单完成写日志 | `WithdrawSuccessProcess`（平台类型为撮合池时） | — | 给每张成功撮合单的 `RechargeOrderId` 写「整单兑付完成」日志，A 的代收单号在付方库，日志写进了收方租户 | 改 |
+| TG 机器人查代付凭证 | `TelegramBotHostedService`（约 2726 行） | — | 按撮合单的 `RechargeOrderId` 在本库查代收单凭证，A 查不到，收方商户在群里拿不到凭证 | 改 |
+| 付款人反馈收款账户受限，自动驳回代付 | `CashierPayeeLimitedCoordinator`（付方库发起） | — | 在付方库查代付单查不到，只记一条警告，不驳回、不通知 | 改 |
+
+**方案**
+
+1. **拦截提示**：`ProcessOrder` 五处「存在撮合中的撮合单」提示，第一张交易中的撮合单是跨租户单时，改成「存在跨租户撮合中的撮合单（跨租户单号 CMxxx），由总后台审单处理，处理完后再操作」；本租户单提示原样。只改提示文字，拦截条件不动。
+2. **整单完成日志**：`WithdrawSuccessProcess` 里跨租户撮合单只写撮合单自己的日志，不给付方代收单写；付方代收单日志由付方库审单回调写（本来就会写）。
+3. **TG 查凭证**：跨租户撮合单按 `RechargeTenantCode` 切到付方租户读代收单凭证（只对跨租户撮合单多一次查询）；凭证文件是否能跨租户访问（文件服务按租户隔离）开写时核对，不能访问就返回「跨租户撮合单请到总后台查看凭证」。
+4. **收款账户受限驳回**：跨租户撮合单按 `WithdrawalTenantCode` 切到收方租户，执行和本租户同一套「计数达标 → `ProcessOrder` 处理失败」；处理失败本身仍会因 A 交易中被拦住，和本租户「存在处理中撮合单就不驳回」一致。
+5. **约束补进 F.1**：「完成收方」改 A 为成功时带 `State = 交易中` 条件，并写 `ActualAmount`（部分成功写审核金额、`Amount` 不动），否则上面自动推送、供应商整单判断、过期剩余金额都会算错。
+6. **约束补进 F.3**：收方释放、回滚收方还撮合池时，按本租户失败回调同样的消息；本租户失败回调不看代付单是否已终态，跨租户这里也不额外加条件，保持一致。
+
+**本租户影响**：第 1 条只改跨租户单的提示；第 2–4 条都在跨租户判断里，本租户单不多查库。
+
+**验证**：A 交易中时对代付单分别点处理失败、部分成功、推供应商、贴群，都被拦住且提示跨租户单号；A 取消后处理失败，代付商户全额退款一次；A 部分成功后超时任务转人工；A 成功后推供应商金额 = 代付金额 − A 实际金额；本租户同样操作结果不变。
+
+### F.17 方案自查（发现的问题）
+
+1. 审单改到付方库做（F.1），和当初「收方先写、审单在收方」的写法不同；凭证本来就在付方库（T5 / T8），以付方为准更顺。已拍板（P1）。
+2. F.2 要改 V1 宿主的手工改状态入口，和「V2 不改 V1」冲突；不改的话，T0001 的跨租户单在 V1 后台手工处理会出错。已拍板（P2）。
+3. F.1「完成收方」要复用本租户「代付单是否全部完成」的判断。已拍板抽公共方法（P3），约束和回归要求写在 F.1。
+4. 部分成功时代付一侧剩下的金额怎么处理：已查清，本租户差额不还池、不还额度、不退款，整单完成按撮合单 `Amount` 合计判断；跨租户照做，写在 F.1 补充。
+5. `ApiStoreAMessage` 怎么找撮合池：已查清，按发消息时的租户上下文写进消息头，消费端按头切租户；写在 F.3。顺带发现 V2 / V1 人工取消过期单在付方租户发还池消息等于没还，已在 F.2。
+6. 「完成收方」失败而撮合费已结算时，两侧会短暂不一致；靠重试和异常告警，不自动回滚资金。
+7. ~~已经产生的跨租户测试数据要有清理或修正脚本~~：作废，跨租户撮合是新功能，没有历史数据（2026-12-04 用户确认）。
+8. 2026-12-04 收尾核对：代付单锁拼法（F.3，改成进收方上下文后用 `Build`）、代付交易流水唯一索引（F.1 补充，防重不依赖它）、钱包能否带外部事务（F.10，不能，保留两步 + 对账）都已查清。
+
+**开写时才能确认的（已给出兜底，不影响方案）**
+
+| 项 | 为什么现在定不了 | 兜底 |
+| --- | --- | --- |
+| TG 机器人跨租户读付方凭证文件 | 已由 F.20 解决 | 付方上传时就解析成完整地址同步到 A，收方不再跨租户读文件 |
+| 开发库是否已有代付交易流水唯一索引 | 要连开发库看 | 防重靠 A 状态条件，不依赖索引 |
+| ~~已有跨租户测试数据的清理 / 修正脚本~~ | 作废：没有历史数据 | — |
+
+### F.18 拍板项（2026-12-04 已全部拍板，结论见下方「用户拍板结果」）
+
+| 编号 | 问题 | 当时建议 |
+| --- | --- | --- |
+| P1 | 跨租户单只在付方库审单 | 同意 |
+| P2 | V1 宿主手工改状态入口加跨租户判断 | 同意（只加判断，本租户单不变） |
+| P3 | 「代付单是否全部完成」照抄一份还是抽公共方法 | 照抄 |
+| P4 | 跨租户整段耗时上限 | 300 毫秒，超时走原渠道 |
+| P5 | 撮合单佣金字段是否继续借来存撮合费 | 先查报表再定 |
+
+**2026-12-04 用户拍板结果**
+
+| 编号 | 结论 |
+| --- | --- |
+| P1 | **同意**：一笔跨租户撮合在总后台只算一条审单，审单数据放付方库（理由见下） |
+| P2 | 同意：V1 宿主手工改状态入口只加跨租户判断，本租户单不变 |
+| P3 | **抽公共方法**（ADR-2026-12-04 第 5 条的「改共享代码要拍板」已拍）。约束：抽出来的方法对本租户单的输入输出、查询次数、锁、异常要和原代码一致；本租户原调用点只换成调用它，不顺手改别的；开写前先补本租户代付完成的回归场景（全部成功、部分成功、出售方优先成功），抽完跑同一套对比 |
+| P4 | 沿用现有超时：查过代码，本租户撮合主流程和跨租户分支都没有整段耗时上限，只有各调用自己的超时（如商户缓存 Redis 读 200 毫秒软超时）。所以**不新加整段上限**，只做目标租户列表和租户状态的短缓存 |
+| P5 | **同意**：跨租户撮合单不再写佣金字段，撮合单加 `CrossFeeRate` / `CrossFeeAmount`（详见下方查证） |
+| 代码 | 上一轮未提交的改动（F.7 结算按版本号更新、争议终审对齐撮合费）留在工作区，随方案一起评审 |
+
+**P1 建议：一笔跨租户撮合在总后台只算一条审单，审单数据放在付方库（代收方）**
+
+- 审单是总后台的事（审单记录 `ReviewOwner = Platform`），放在哪个库只影响实现，业务上要的是「一笔撮合只审一次」。现在两边各一条，同一笔可能被两个人分别审成不同结果，这在本租户撮合里不会发生，必须改成一条。
+- 审单要看的东西主要在付方库：付款凭证、付款人、代收单金额都在代收单上；本租户审单回调第一步就是处理代收单，在付方库审可以直接用本租户回调，改动最少。
+- 收方库要的只是结果：撮合单成功或失败、代付单是否完成、给代付商户回调，这些本来就是审单之后的动作，交给待办命令「完成收方」做，和本租户「审完代收单再完成代付单」的先后顺序一致。
+- 收款信息（收款人、收款账号）在收方代付单上，总后台审单详情需要展示时，从公共索引或收方库读来展示，不另存一份审单。
+- 不建议放在收方库：凭证和代收单不在那边，审单回调第一步就要跨库，代收一侧的商户入账等于要整个改成异步，改动和风险都更大。
+
+**P5 查证结果与建议（2026-12-04 用户已同意：不再借用，加跨租户专用字段）**
+
+撮合单 `CommissionAmount` / `CommissionRate` 的读取方（代码证据）：
+
+| 读取方 | 条件 | 跨租户撮合单会不会算进去 |
+| --- | --- | --- |
+| `TenantBizStatsSyncService`（租户首页「总佣金」`MatchingCommissionAmount`，`PlatformDashboardQueryService` 再按租户求和成总后台总佣金） | 撮合单成功 + 完成时间在当天 + `CommissionTenantCode` 等于本租户**或为空** | **会**。跨租户撮合单不写 `CommissionTenantCode`，两侧撮合单都带撮合费，收方、付方首页总佣金都多算一笔撮合费，总后台总佣金算两次 |
+| `TenantCommissionDailySyncService`（佣金日报） | `CommissionTime` 不为空 | 不会（跨租户不计佣，`CommissionTime` 为空） |
+| `TenantMatchingFeeSettleService`（佣金结算） | `CommissionTime` 不为空 | 不会 |
+| `CommissionChangeOutboxWriter`（佣金变更） | `CommissionTime` 为空直接返回 | 不会 |
+| `TenantOrderListEnricher` 撮合审单查询 | 没有跨租户分支 | 跨租户审单行显示成平台佣金文案 |
+
+结论：借用已经造成首页、总后台总佣金多算，说明这两个字段在本租户统计里就是「平台佣金」的意思，跨租户借用违反 ADR 第 4 条。
+
+建议：
+
+1. 跨租户撮合单不再写 `CommissionRate` / `CommissionAmount`（保持为空，和还没计佣的本租户撮合单一样），本租户统计不用改任何条件就不会再算进去。
+2. 撮合费以公共索引为准。撮合单加两个只给跨租户用的字段 `CrossFeeRate`（撮合费率）、`CrossFeeAmount`（撮合费），一起加进本分支还没上线的 `2026-12-04_cross_match_v2_tenant.sql` 和撮合单搜索文档；撮合时写、结算后随已有的「同步对方状态」待办改成最终撮合费（部分成功会变小）。
+3. 列表展示：`TenantOrderListEnricher` 的跨租户分支改读这两个字段；撮合审单查询补上跨租户分支，显示「撮合费」。
+4. ~~已有测试数据挪字段脚本~~：作废，没有历史数据。
+
+不建议：
+
+- 继续借用、在统计里加「排除跨租户」条件：要改本租户统计查询；以后每加一个按佣金汇总的地方都要记得排除，漏一次就多算钱。另外本租户老数据 `MatchScope` 为空，写成 `MatchScope <> 'Cross'` 会把它们也排除，口径容易写错。
+- 不加字段、列表按跨租户单号去公共库查撮合费：每个列表、导出、搜索都要多一次跨库查询，搜索文档里也没有撮合费可排序、可筛选。
+
+实施顺序建议：F.1 + F.2（不修这两条跨租户单走不完）→ F.3 + F.4（影响本租户撮合）→ F.5 + F.6 + F.10（资金）→ 其余。
+
+### F.19 实施状态（2026-12-04 @@X，业务仓分支 `mark/多租户-跨库撮合`，未提交）
+
+**状态**：代码已改（Implemented），整解编译通过；**真实库 / Redis / ES / MQ 场景验证未执行**，不能算 Verified。路径相对业务仓根。
+
+| 条 | 落点 | 做了什么 |
+| --- | --- | --- |
+| F.1 | `ServiceCore/Services/EnterPrisePay/EnterPriseMatchingCallbackHandler.cs`、`MultiTenant/CrossMatch/CrossMatchCompleteReceiverHandler.cs`（新）、`CrossMatchPayinSideService.cs`（新）、`CrossMatchReviewBridge.cs`、`CrossMatchOutboxProcessor.cs`、`CrossMatchCoordinator.cs`、`CrossMatchCreatePeerHandler.cs` | 收方库不再写审单记录，只在付方库建；付方审单回调遇跨租户撮合单不查本库代付单，结算事务里入队「完成收方」（`CompleteReceiver = 6`，版本号 1）；收方处理时带「交易中」条件改 A 成功、写 `ActualAmount`，调抽出的公共方法 `TryCompleteWithdrawalAsync`（P3）判断代付整单完成。付方失败回调走取消链路 |
+| F.2 | `CrossMatchPayinSideService.CancelPayinAsync`；`Tasks/TaskScheduler/Job_RechargeOrderTimeout.cs`；`Quartz.Job/Messaging/UserConsumerHostedService.cs`；`AdminV2.WebApi/Application/OrderRechargeV2ApplicationService.Ops.cs`；`Admin.WebApi/Controllers/System/HxOrderRechargeController.cs`（V1，P2）；`CrossMatchSyncPeerStateHandler.cs` | 超时、连续拉单取消、V2 / V1 人工取消过期单遇跨租户单都走 `CancelPayinAsync`（付方库改代收单 + 撮合单 B 带状态条件，再发取消）；各入口判断放在本租户副作用之前，本租户单原样 |
+| F.3 | `CrossMatchCoordinator.cs`（`DeductPayoutPondAsync`）、`CrossMatchReleaseReceiverHandler.cs` | 加锁键进收方上下文后用 `TenantCacheKey.Build`；撮合成功后在收方上下文扣撮合池（子单数 +1、撮合中金额 +、剩余 −、定额计划记一笔）；收方释放在同一事务里改 A 失败 + 还代付单，再在收方上下文发 `ApiStoreAMessage` 还池 |
+| F.4 | `ServiceCore/Services/OrderMatchmakingServices/MatchmakingService.cs` | 跨租户分支改代收单带「未撮合」条件；成功后再出错时还原内存字段并调 `ICrossMatchCancelService.RequestCancelAsync` 撤销，避免同一代收单再走渠道 |
+| F.5 | `CrossMatchCreatePeerHandler.cs` | 开始前读索引，不是「待对方建单」直接返回；写完按版本号 CAS 改索引，CAS 不中且索引已在取消，就把刚建的 B、审单、代收单撤回（`RevokePeerAsync`）；付方代收单已不在可撮合状态则入队释放收方 |
+| F.6 | `CrossMatchCancelService.cs`、`CrossMatchReleaseReceiverHandler.cs`、`CrossMatchOutboxFollowUp.cs` | 结算中 / 已结算不能取消；释放入队前先 CAS 改「取消中」，不中就不入队 |
+| F.7 | `CrossMatchFeeSettleService.cs` | 上一轮已改（按版本号更新），随本次一起评审 |
+| F.8 | `CrossMatchCandidateSelector.cs` | 候选池按支付方式过滤：支付宝可配支付宝 / 银行卡，其余同类型 |
+| F.9 | `CrossMatchOutboxWriter.cs` | 只吞唯一键冲突（SqlException 2627 / 2601，含内层异常），其他异常照抛 |
+| F.10 | `CrossMatchOrphanHoldReconciler.cs`、`CrossMatchReceiverCompensation.cs`、`CrossMatchReconcileService.cs` | 孤儿预扣只退「已取消」，冲突只告警；新增收方孤儿 A（10 分钟无索引）回滚；回滚带「交易中」条件可重复执行；重新入队建单沿用第一次的待办内容 |
+| F.11 | `Model/System/Model/HxOrderMatching.cs` + DTO / ES 文档 / 映射 / 列表补全 | 撮合单加 `CrossFeeRate` / `CrossFeeAmount`；跨租户 `Fee` = 代收单手续费，不写佣金两列；同步对方状态时回写最终撮合费；列表和审单查询跨租户行显示「撮合费」 |
+| F.12 | `ServiceCore/Services/OrderMatchingReviewService.cs` | `NotifyCrossTerminalAsync` 改传已查到的 `MatchScope`，本租户单直接返回，不再多查库 |
+| F.13 | 无代码改动 | 两列都保留 varchar，登记契约例外（见 F.13 实施偏差） |
+| F.14 | `Sql/public_baseline.sql`、`Sql/multi-tenant/public_baseline.sql`、`Sql/multi-tenant/2026-12-04_cross_match_v2_public.sql` | 建表默认值改 0；老库升级脚本同时改值和默认值约束 |
+| F.15 | `CrossMatchConfigService.cs` | 目标租户列表、租户是否启用各加 30 秒缓存；改配置时清缓存 |
+| F.16 | `ServiceCore/Services/ProcessOrderService.cs`、`EnterPriseMatchingCallbackHandler.WithdrawSuccessProcess`、`Quartz.Job/BackService/Telegram/TelegramBotHostedService.cs`、`ServiceCore/Services/CashierPayeeLimitedCoordinator.cs` | 五处拦截提示跨租户单带跨租户单号；整单完成日志不给付方代收单写；TG 凭证改由 F.20 同步到 A 后按原逻辑读（切付方读取已撤掉）；收款受限驳回按 `WithdrawalTenantCode` 切收方执行同一套逻辑 |
+| SQL | `Sql/multi-tenant/2026-12-04_cross_match_v2_tenant.sql`、`init/T0002_01_init_db.sql` | 撮合单新增两列 |
+
+**和方案不一致的地方**
+
+1. F.13：代收单 `CrossSyncState` 没改 int（原因见 F.13）。
+2. F.16 第 3 条「TG 切付方读凭证」已被 F.20 替代：A 上同步了凭证地址，TG 回到本租户原逻辑只读撮合单。
+3. 不写历史数据修正脚本：跨租户撮合是新功能，没有要修的线上数据（2026-12-04 用户确认）。F.11 第 4 条、F.17 第 7 条一并作废。
+
+**已验证（命令证据）**
+
+- `dotnet build HX.Matching.sln -nologo -clp:ErrorsOnly`：0 个错误（警告为仓库原有）。
+- `dotnet test HX.Matching.V2.Tests`：通过 186、失败 15、跳过 17；`dotnet test HX.Matching.Channels.Tests`：通过 219、失败 8。失败项逐条核对都不在本次改动文件内：联调宿主要求测试域名已开通（返回「当前域名尚未开通」）、验收编号挂接、权限清单、`TenantMerchantRulePolicy` 目录位置、渠道白名单 / 构造。本次改动前的失败基线未单独跑过。
+- 改动文件编码自检：46 个文件无 BOM、无 UTF-16、无空字节、无乱码。
+- 新增服务都用 `[AppService]` 自动注册；构造函数依赖人工核对无循环，宿主未实际启动。
+
+**未验证（上线前要补，按 `testing.mdc` 3–7 个场景）**
+
+1. 主路径：跨租户撮合 → 付方库审单通过 → 撮合费结算 → 收方 A 成功、代付整单完成、代付商户回调一次。
+2. 部分成功：审核金额 < 撮合金额，A 写 `ActualAmount`，代付剩余转人工，撮合费按实际金额。
+3. 失败 / 超时 / 连续拉单取消：代收单取消、B 失败、收方 A 失败、代付单和撮合池各还一次、预扣退一次。
+4. 并发：建单途中取消（CreatePeer 撤回）、结算中取消被拒、重复「完成收方」只完成一次。
+5. 孤儿对账：收方 A 写了但索引没写，10 分钟后回滚；预扣孤儿只退「已取消」。
+6. 本租户回归（P3 约束）：本租户全部成功、部分成功、出售方优先成功三种代付完成，结果、查库次数和抽方法前一致。
+7. F.20 的两侧信息同步场景见 F.20。
+
+**残留风险**
+
+| 影响对象 | 触发条件 | 后果 | 缓解 | 要不要拍板 |
+| --- | --- | --- | --- | --- |
+| 付方代收单缓存 | 同步对方状态里因失败取消付方代收单后 | 收银台短时间读到旧状态 | 缓存过期自愈；后续可在该分支补删缓存 | 否 |
+| 跨租户取消 | 付方库已提交取消、再调 `RequestCancelAsync` 失败 | 索引没进「取消中」，对账不会自动补，收方 A 一直交易中 | 记错误日志，人工在总后台处理 | 否，上线后看告警量 |
+| ES 撮合单月索引 | 新字段上线时当月索引已建 | 两个撮合费字段按动态映射成浮点，次月索引才按模板 | 不影响查询展示；如要排序精度可手工补映射 | 否 |
+| 收款受限自动驳回 | 跨租户 A 仍是交易中 | 处理失败被拦，报「未能自动驳回」，要等收方释放后人工再驳 | 和本租户「有撮合中单不驳回」一致 | 否 |
+| 租户停用 | 总后台在租户管理里停用某租户（不是改跨租户撮合配置） | 最多 30 秒内仍会被选为跨租户目标 | 改跨租户撮合配置会主动清缓存；停用租户不清，靠 30 秒过期；多实例时其他实例也靠过期 | 否 |
+
+**回滚**：业务仓改动未提交，`git checkout` / `git revert` 即可；数据库新增的列都是可空列或带默认值，不回滚也不影响老代码。
+
+### F.20 两侧撮合单信息对齐：以撮合索引为准（2026-12-04 用户已拍板）
+
+**拍板结论**
+
+1. 以公共库撮合索引为准：索引本来就是衔接多个租户库的桥梁；付方产生的信息先写索引，再同步到收方撮合单 A。
+2. A 的状态必须和付方一致：付方上传凭证后 A 也改成审核中。
+3. 凭证早于付方建单的缺陷要修。
+4. 没有历史数据，不写修正脚本。
+
+**现状（代码证据）**
+
+本租户收方侧代码读的是撮合单自己的字段（凭证页 `OrderMatchingService.OrdercertificateInfo` 读撮合单的 `ResourceUrl`、`PayUserName`、`CompletionTime`），不去查代收单。跨租户的 A 缺三样：
+
+| 缺什么 | 本租户怎么写 | 跨租户现在 | 证据 |
+| --- | --- | --- | --- |
+| 付款人 `PayUserName` | 撮合时写 `user.MerchantUsername` | A、B 都没写 | `MatchmakingService.cs` 2266 行；`CrossMatchCoordinator.cs`、`CrossMatchCreatePeerHandler.cs` 建撮合单处 |
+| 凭证 `ResourceUrl`、`UploadImageTime` | 上传凭证时按代收单号更新本库撮合单 | 只更新到付方库的 B | `CashierVoucherUploadService.cs` 298–325 行 |
+| 状态审核中 | 上传凭证时撮合单交易中 → 审核中 | A 一直交易中 | 同上 |
+
+另有 B 漏写 `LabelId`。
+
+**凭证早于建单的缺陷**：付款人在待办「写付方库撮合单」完成前上传凭证，上传接口按代收单号更新撮合单得 0 行，整笔回滚，返回「订单状态已发生变化」；建单本身也只认代收单「未撮合 / 交易中」，代收单若已是审核中会被当成付方没了，整笔去释放收方。
+
+**方案**
+
+1. **撮合时能拿到的两边一起写**：撮合主流程把付款人姓名传给跨租户协调器，写进 A、索引和建单待办；付方建单时 B 写付款人和 `LabelId`。
+2. **付方之后产生的先写索引再同步 A**：付方上传凭证提交后，跨租户单在付方上下文把凭证地址解析成完整地址（文件记录在付方租户文件表），同一个公共库事务里更新索引的凭证、上传时间、业务状态，并把「付方信息版本号」加 1，再入队「同步付方信息」（`SyncPayinInfo = 7`，发收方，版本号用加 1 后的值）。
+3. **收方处理以索引最新值为准**：不看待办内容，重新读索引写到 A：凭证、上传时间、付款人覆盖；状态只做交易中 → 审核中。待办重复或乱序都不会写错。
+4. **状态安全**：本租户「存在撮合中的撮合单」拦截本来就含审核中（`ProcessOrderService.cs`）；完成收方、收方释放都已接受交易中 / 审核中，A 改审核中不影响取消、完成、拦截。
+5. **修复凭证早于建单**：上传凭证的内循环分支里两次更新撮合单都是 0 行时，若代收单是跨租户单且本库还没有它的撮合单，只保留代收单上的凭证并提交（本租户单仍按原样回滚）；付方建单改代收单时也接受审核中且保持审核中，建 B 前在同一事务里重读代收单，带上凭证、上传时间和状态。
+6. **收方读的地方不改**：凭证页、列表按付款人搜索、搜索文档同步、TG 凭证都按本租户原逻辑读 A；F.16 加的 TG 切付方读凭证删掉。
+7. **总后台**：跨租户订单详情读索引的付款人、凭证、上传时间。
+
+**改动范围**
+
+| 位置 | 改什么 | 本租户影响 |
+| --- | --- | --- |
+| 公共库 `hx_cross_match_index` | 加 `PayUserName`、`ResourceUrl`、`UploadImageTime`、`RechargeFee`、`PayinInfoSeq` | 无 |
+| `CrossOutboxCommandEnum` | 加 `SyncPayinInfo = 7` | 无 |
+| `MatchmakingService` 跨租户分支、`CrossMatchCoordinator` | 传入并写付款人；索引写代收单手续费 | 只在跨租户分支 |
+| `CrossMatchCreatePeerHandler` | B 写付款人、`LabelId`；接受审核中；带上凭证 | 无 |
+| `CashierVoucherUploadService` | 凭证早于建单不回滚；提交后跨租户单写索引并入队 | 判断都在跨租户条件之后、本租户原本就回滚的位置 |
+| `CrossMatchPayinSideService` | 新增「付方凭证同步」 | 无 |
+| 新增 `CrossMatchSyncPayinInfoHandler`；`CrossMatchOutboxProcessor` | 收方按索引更新 A；分发新命令 | 无 |
+| `TelegramBotHostedService` | 删掉切付方读凭证 | 回到原样 |
+| 总后台跨租户订单详情 | 出参加付款人、凭证、上传时间 | 无 |
+| `2026-12-04_cross_match_v2_public.sql` | 索引加列 | 无 |
+
+**验证场景**
+
+1. 正常顺序：撮合 → 建 B → 上传凭证；几秒内 A 的凭证、付款人、审核中都对，收方凭证页能打开。
+2. 凭证早于建单：停掉待办处理后上传凭证，上传成功；恢复后 B 带着凭证、审核中建出来，A 同步上。
+3. 重复和乱序：同一笔补传、待办跑两遍，A 和索引最终一致。
+4. A 审核中时取消能释放、完成收方能完成、人工处理失败仍被拦。
+5. 收方按付款人姓名能搜到 A。
+6. 本租户回归：本租户上传凭证、凭证页、TG 凭证结果和查库次数不变。
+
+**风险**
+
+| 影响对象 | 触发条件 | 后果 | 缓解 |
+| --- | --- | --- | --- |
+| 收方站点后台 | 待办积压或收方库故障 | A 的凭证、状态晚于付方 | 待办自动重试；重试耗尽只记日志不标异常（不影响资金） |
+| 凭证打开 | 凭证存本地磁盘且两个租户访问域名不同 | 完整地址在收方打不开 | 开发环境核对存储方式 |
+| 付方凭证同步 | 代收单已提交、写索引或入队失败 | A 拿不到凭证 | 记错误日志；付款人补传或人工按跨租户单号重发 |
+| 付款人已付款但撮合被取消 | 凭证早于建单，建单途中或之前收方已取消 | B 审核中（或还没建）、代收单审核中，收方 A 已失败 | 撤回时审核中的 B、代收单、审单都不动，记错误日志交人工；和「代收单已进审核不取消」一致 |
+
+**实施状态（2026-12-05 @@X，代码已改、编译通过，场景验证未执行）**
+
+| 落点 | 做了什么 |
+| --- | --- |
+| `Model/.../CrossMatch/HxCrossMatchIndex.cs`、`CrossMatchEnums.cs`、`CrossMatchOutboxPayload.cs` | 索引加 5 列；新命令 `SyncPayinInfo = 7`；待办带付款人、`LabelId` |
+| `Sql/multi-tenant/2026-12-04_cross_match_v2_public.sql` | 索引补列（可重复执行） |
+| `MatchmakingService.cs`、`CrossMatchCoordinator.cs` | 跨租户分支把 `user.MerchantUsername` 传给协调器，写进 A、索引、待办；索引写代收单手续费 |
+| `CrossMatchCreatePeerHandler.cs` | 付款人以索引为准；改代收单接受审核中并保持审核中；同事务重读代收单，B 带凭证、上传时间、状态、`LabelId`；撤回只动交易中的 B，审核中的记错误日志 |
+| `CashierVoucherUploadService.cs` | 内循环两次更新撮合单都 0 行、代收单是跨租户单且本库没有撮合单时不回滚；提交后跨租户单解析完整地址并调 `SyncPayinVoucherAsync` |
+| `CrossMatchPayinSideService.cs` | 新增 `SyncPayinVoucherAsync`：同一公共库事务改索引（凭证、上传时间、版本号 +1、业务状态交易中 → 审核中，不动 `Version` / `UpdateTime`）并入队 |
+| `CrossMatchSyncPayinInfoHandler.cs`（新）、`CrossMatchOutboxProcessor.cs` | 收方按索引最新值写 A，有凭证时交易中 → 审核中；重试耗尽不标异常 |
+| `TelegramBotHostedService.cs` | 本轮改动整体还原，回到只读撮合单 |
+| 总后台跨租户订单详情 | 不用改：详情出参本来就带索引整行（`CrossMatchOrderDetailDto.Index`），新列自动带出 |
+
+核对过不用改的：同步对方状态（`CrossMatchSyncPeerStateHandler`）只把交易中的撮合单改终态，A 的成功由完成收方、失败由收方释放负责（都接受审核中），B 走付方本租户审单，所以 A / B 变审核中不影响它。
+
+**验证（命令证据）**
+
+- `dotnet build HX.Matching.sln -nologo -clp:ErrorsOnly`：0 个错误。
+- `dotnet test`：V2 通过 186 / 失败 15 / 跳过 17，渠道通过 219 / 失败 8，和本轮改动前完全一样（失败项见 F.19）。
+- 新写的两处条件更新（`SqlFunc.IIF`）用临时控制台让 SqlSugar 生成 SQL（不连库）：分别生成 `CASE WHEN [State] = N'Reviewing' THEN N'Reviewing' ELSE N'Processing' END` 和 `CASE WHEN [State] = N'Processing' THEN N'Reviewing' ELSE [State] END`、`[PayinInfoSeq] = ([PayinInfoSeq] + 1)`，符合预期；临时程序已删除。
+- 改动文件编码自检 48 个通过。
+- 上面 6 个验证场景都**未执行**（要开发库、Redis、待办任务一起跑）。
