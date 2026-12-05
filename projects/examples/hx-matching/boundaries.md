@@ -143,13 +143,11 @@ HX.Matching 是单仓多宿主系统。不同宿主共享核心业务层，但�
 - 共享层（ServiceCore 等）新增多租户行为时，应用租户上下文 / `MultiTenantRuntime.Enabled` / V2 专用入口隔离；不要改 V1 默认路径语义。
 - 详见 `knowledge/decisions/2026/ADR-2026-10-21-hx-matching-v2-mt-not-break-v1.md`。
 
-### 预付撮合费仅非首租户（用户 2026-10-21）
+### 预付撮合费与 T0001（Local 兼容 vs Cross 一视同仁）
 
-原则：预付撮合费是 V2 能力，**不得影响 V1 / 首租户 T0001（LegacyTenantCode）**。
-
-- 门禁、实时扣费、对账补扣、停撮合 Redis/公告：仅对非 T0001 生效。
-- Job 虽恒开多租户，共享撮合路径对 T0001 仍整条豁免；新租户照常校验余额与佣金模式。
-- 已失败的旧单不强制重推；部署后新下单即可按新规则走。
+- **Local / V1**：预付撮合费不得破坏现网首租户；T0001 Local 豁免等保持不变。  
+- **Cross**：T0001 的 CrossPrincipal + CrossFee 与其他租户同一规则；MatchingFee 不扣。详见 `plans/cross-tenant-principal-wallet-clearing.md`。  
+- 已失败的旧单不强制重推；部署后新下单按当时规则走。
 
 ## 边界治理原则
 

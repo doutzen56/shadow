@@ -92,16 +92,19 @@
 
 硬原则见 `boundaries.md`「撮合单审核只归总后台」。新增审单功能默认做在总后台；租户侧加审核动作须用户拍板。
 
-## 4. 租户钱包与撮合服务费 / 佣金
+## 4. 租户钱包与撮合服务费 / 佣金 / 跨租户本金
 
 | 主题 | 说明 | 证据 |
 | --- | --- | --- |
 | 钱包 | 公共库 `hx_tenant_wallet`；余额可负；负余额停撮合等策略 | `Model/.../HxTenantWallet.cs`；平台钱包控制器 |
-| 账变类型 | 含 Fee*、MatchingFee* 等 | 钱包/账变模型与平台 adjust API |
+| 账变类型 | Fee*、MatchingFee*、CrossFee*；**规划中** CrossPrincipal*（本金清算） | 钱包/账变模型；方案 `plans/cross-tenant-principal-wallet-clearing.md` |
 | 撮合服务费 | 订单完成主路径实时扣；`Job_TenantMatchingFeeSettle` 扫漏补扣 | `TenantMatchingFeeSettleService`；对应 Job |
-| 佣金 | `commissionMode` / 策略：`MultiTenant/Commission/*`（固定费率/阶梯）；日汇总 Job | `ICommissionCalcStrategy`；`Job_TenantCommissionDaily` |
+| 跨租户撮合费 | 收方预扣、付方入账（C5）；与 MatchingFee 分 SubType | `CrossMatchFeeSettleService` |
+| 跨租户本金 | 先本金后费预扣；结清/释放/冲正；不够本段不撮；&lt;0 停撮合；Conflict 告警人工；与商户账并行；Cross 不扣 MatchingFee | 实现全文：`plans/cross-tenant-principal-wallet-clearing.md` |
+| T0001 与跨租户 | CrossPrincipal + CrossFee 同一规则；MatchingFee Cross 不记；Local 现网不变 | `plans/cross-tenant-principal-wallet-clearing.md` |
+| 佣金 | `commissionMode` / 策略：`MultiTenant/Commission/*`；Cross 不记平台撮合佣金 | `ICommissionCalcStrategy`；`Job_TenantCommissionDaily` |
 
-商户侧费率（代收付手续费）与租户撮合服务费是不同账本：前者走商户余额/账变，后者走租户钱包。改计费前分别回读 `HxMerchantService.GetRechargeFess/GetWithdrawalFess` 与租户扣费服务。
+三本钱不要混：① 商户余额/授信（各租户库）② 租户钱包费用（MatchingFee / CrossFee）③ 租户钱包本金清算（CrossPrincipal）。改计费前分别回读商户费率服务与 `TenantWalletService`。
 
 ## 5. 与主链路的衔接点
 

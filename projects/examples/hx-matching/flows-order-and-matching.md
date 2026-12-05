@@ -55,7 +55,7 @@
 撮合池配置 GetPondConfigListByMerchantId(商户)
     ├─ Redis/库有 Withdrawal 行 → 用其 PondId
     └─ 没有 → **默认 PondId=1**（仍算有池，可进 NXH）
-进 NXH 前：非首租户预付撮合费门禁（T0001 豁免）；失败则整单失败，不落 SF
+进 NXH 前：Local 路径非首租户预付撮合费门禁（T0001 Local 可豁免）；Cross 资金口径见本金专章 P4（本金/CrossFee 一视同仁，MatchingFee 默认不记）；失败则整单失败，不落 SF
 进池快照：金额−余数（IsAutoRemainder 可清余数）；固定金额组合只影响池内匹配，不挡入池
 未进 NXH：若 ForbidChannel → 拉空失败；否则 SF → GetSupplierFesforChannelId(ChannelId, DF) → WithdrawInSupplierMatchmaking
 ```
@@ -97,7 +97,7 @@
 | 现场结论 | **用户等级标签被删**，用户仍挂旧 `LabelId` → `MatchSellRule` miss → skip 撮合；生命周期对应「未找到对应的出售单规则」类 failReason |
 | 修复面 | 给用户改挂有效等级标签，或重建同级标签并迁移 `LabelId`；顺带确认该通道代付供应商可用 |
 
-证据：`MatchmakingService.WithdrawInMatchmaking`；`HxMatchingPondConfigService.GetPondConfigListByMerchantId`；`HxMerchantSellRuleService.MatchSellRule`（`userLabel==null`）；`HxMerchantUserLabelService.DeleteUserLabel`；`MatchmakingHostedService` 失败回写；`TenantMatchingFeeRules`（T0001 豁免）。
+证据：`MatchmakingService.WithdrawInMatchmaking`；`HxMatchingPondConfigService.GetPondConfigListByMerchantId`；`HxMerchantSellRuleService.MatchSellRule`（`userLabel==null`）；`HxMerchantUserLabelService.DeleteUserLabel`；`MatchmakingHostedService` 失败回写；`TenantMatchingFeeRules`（Local 上 T0001 豁免；Cross 本金/CrossFee 见专章 P4）。
 
 ## 3. 撮合（池内匹配）
 
