@@ -1,7 +1,9 @@
 # 跨租户撮合 V2 · 接口正文（可编码）
 
-契约头：`API-HX-CROSS-MATCH.yaml`（`status=review`）。  
+契约头：`API-HX-CROSS-MATCH.yaml`（`status=approved`）。  
 开关：`V2:CrossMatchPage` → `api/v2/platform/crossMatch/**`。
+
+> 2026-12-05：配置侧按新原型 **保存立即生效、不需要审核**；申请/审核路由已下线。
 
 ## 1. 总后台 · 配置
 
@@ -18,11 +20,13 @@
 
 - `tenantCode`
 - `allowHangPayin` / `allowHangPayout`（bool）
+- `externalEnabled`（bool；外部撮合开关，立即生效）
 - `mode`：`All` \| `Whitelist`
 - `targetTenantCodes[]`（Whitelist 时）
-- `payoutFeeRate` / `payinFeeRate`（生效值；须 ∈ 全局区间；免审立即生效）
+- `payoutFeeRate` / `payinFeeRate`（生效值；要落在全局区间；立即生效）
 - `remark`
 - 可选：现网敏感保存同款验证码字段
+- 每次保存写修改记录（来源=平台）
 
 ### delete
 
@@ -35,27 +39,13 @@
 
 ### list 出参要点
 
-- 租户状态、挂单权限、模式、白名单摘要、双费率、**外部开关只读**、待审申请数、更新人/时间
+- 租户状态、挂单权限、模式、白名单摘要、双费率、**外部开关**、更新人/时间
 
 ---
 
-## 2. 总后台 · 配置审核
+## 2. 总后台 · 配置审核（已下线）
 
-| 方法 | URL | 权限 |
-| --- | --- | --- |
-| GET | `/api/v2/platform/crossMatch/apply/list` | `platform:crossMatch:audit` |
-| GET | `/api/v2/platform/crossMatch/apply/{applyNo}` | `platform:crossMatch:audit` |
-| POST | `/api/v2/platform/crossMatch/apply/approve` | `platform:crossMatch:audit` |
-| POST | `/api/v2/platform/crossMatch/apply/reject` | `platform:crossMatch:audit` |
-
-### approve
-
-- `applyNo`、`effectMode`（Immediate\|Scheduled）、`effectTime`（Scheduled 必填且晚于现在）、`auditRemark` 可选
-- Scheduled → 状态 `ApprovedPendingEffect`；到点 Job 再检查当时条件是否仍允许生效
-
-### reject
-
-- `auditRemark` **必填**
+原 `apply/list`、`apply/{applyNo}`、`apply/approve`、`apply/reject` 已移除。表 `hx_tenant_cross_match_apply` 保留不删，代码不再读写。
 
 ---
 
@@ -86,7 +76,7 @@
 ### order/{id} 详情
 
 - Tab 数据：撮合信息 / 订单信息 / 付款凭证 / 审核记录 + 流转 + 费用结算
-- **必须**原始：`sagaState`、`crossSyncState`、`feeSettleStatus`
+- **要带**原始：`sagaState`、`crossSyncState`、`feeSettleStatus`
 - 费用结算：收方代付费率快照、付方支付费率快照、结算费率、±金额
 
 ### relation
@@ -106,22 +96,23 @@
 | 方法 | URL | 权限 |
 | --- | --- | --- |
 | GET | `/api/v2/tenant/crossMatch/settings` | `tenant:crossMatch:settings` |
-| POST | `/api/v2/tenant/crossMatch/apply/submit` | `tenant:crossMatch:settings` |
-| POST | `/api/v2/tenant/crossMatch/apply/withdraw` | `tenant:crossMatch:settings` |
-| GET | `/api/v2/tenant/crossMatch/apply/history` | `tenant:crossMatch:settings` |
+| POST | `/api/v2/tenant/crossMatch/settings/save` | `tenant:crossMatch:settings` |
 
 ### settings 出参
 
 - 平台授权（可挂支付/代付）
-- 当前生效（外部开关 + 双费率 + 生效时间）
-- 审核中申请（若有）
+- 当前生效（外部开关 + 双费率 + 更新时间）
 - 全局允许区间
-- **只返回已授权方向的费率项**
+- **只返回已授权方向的费率展示标记**（`showPayoutFee` / `showPayinFee`）
+- 不再返回待审申请
 
-### submit
+### settings/save 入参
 
-- `applyType`、开关目标值、费率目标值
-- 校验：区间、单 Pending、平台已授权才能开开关
+- `externalEnabled`（bool）
+- `payoutFeeRate?` / `payinFeeRate?`（仅已授权方向可改；要落在全局区间）
+- 打开外部开关时平台挂单授权至少一侧为真
+- **立即写生效值**；写修改记录（来源=租户）
+- 原 `apply/submit`、`apply/withdraw`、`apply/history` 已移除
 
 ---
 
@@ -137,4 +128,4 @@
 
 ## 6. 枚举速查
 
-见 `DATA-HX-CROSS-MATCH-ENUMS.yaml`（Saga / Sync / Apply / Outbox / 列表文案映射）。
+见 `DATA-HX-CROSS-MATCH-ENUMS.yaml`（Saga / Sync / Apply 历史枚举仍保留 / Outbox / 列表文案映射）。
