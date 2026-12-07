@@ -3,8 +3,8 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目 | HX.Matching |
-| 关联总计划 | `cross-tenant-matching-v2-plan.md` |
-| 状态 | 已确认（方案冻结） |
+| 关联总计划 | `cross-tenant-matching-v2-final.md`（旧 v2-plan / contracts 已废止） |
+| 状态 | 已确认（方案冻结）；枚举存库改字符串见总定稿 §2，本专章业务口径不变 | |
 | 实现状态 | **已落地代码**（2026-12-05）：`CrossMatchPrincipalSettleService` + 索引本金列 + Coordinator/Release/Settle/Orphan；公共库 DDL 已并入 `2026-12-04_cross_match_v2_public.sql`；场景验收另开 |
 | 落点 | 类目录跟现网 Cross：`ServiceCore/MultiTenant/CrossMatch`；模型 `Model/.../CrossMatch`；公共库 SQL |
 

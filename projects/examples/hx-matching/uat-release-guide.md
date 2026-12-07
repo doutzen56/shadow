@@ -57,6 +57,10 @@
 4. **数据库脚本**（按本轮是否开多租户 / 是否有增量）  
    - 公共库：`Sql/public_baseline.sql`、`Sql/public_seed.sql`（及本轮新增 public 脚本）  
    - 租户业务库：`Sql/tenant_baseline.sql`、`Sql/tenant_seed.sql`、`Sql/tenant_deploy.sql`（增量）  
+   - **跨租户撮合 V2**（本轮含跨租户时必跑，顺序见 `Sql/multi-tenant/README-cross-match-v2.md`）：  
+     - 公共库：`2026-12-04_cross_match_v2_public.sql`  
+     - 各租户库：`2026-12-04_cross_match_v2_tenant.sql`  
+     - 核对总后台跨租户菜单/权限种子是否已写入  
    - 任务种子：`Sql/Job_V2_sys_tasks.sql` 等（确认 `tenant-biz-stats-sync`、`tenant-stats-daily` 等 IsStart）  
    - **禁止**对公共库误跑 `tenant_deploy.sql`（脚本会拦）  
    - 生产/UAT 默认勿自动 DDL：`AllowAutoApplyDdl` 保持关，除非运维明确允许

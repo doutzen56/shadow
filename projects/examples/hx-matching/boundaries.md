@@ -149,6 +149,13 @@ HX.Matching 是单仓多宿主系统。不同宿主共享核心业务层，但�
 - **Cross**：T0001 的 CrossPrincipal + CrossFee 与其他租户同一规则；MatchingFee 不扣。详见 `plans/cross-tenant-principal-wallet-clearing.md`。  
 - 已失败的旧单不强制重推；部署后新下单按当时规则走。
 
+### 跨租户撮合展示与审单隔离（V2）
+
+- 跨租户相关审单、列表字段、撮合类型下拉：只有总后台（含代操作）可见。
+- 站点后台一审/二审/终审/审单查询：查不出跨租户单；详情打开跨租户单号返回空；下拉只有「本租户撮合」。
+- 代收列表在站点侧会抹掉跨租展示字段（含冗余的 `CrossMatchId`）；总后台可看、可筛、可导出。
+- 定稿：`plans/cross-tenant-matching-v2-final.md`。
+
 ## 边界治理原则
 
 - 改热路径先看 MerchantApi 和 PartnerApi。

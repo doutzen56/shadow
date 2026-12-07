@@ -63,6 +63,13 @@ HX.Matching 是一个支付撮合平台，覆盖商户代收、商户代付、�
 - 任务结束按 SimpX `knowledge-growth-loop` 沉淀：用户说「记住：」或「记一条 ADR」直接入库，其余由 `@@TL` 判断；知识只写 SimpX，不写业务仓和外部知识库。
 - 新类按职责落目录（SimpX `coding.mdc`）：跨租户撮合相关 → Model `System/Model/CrossMatch`（实体/枚举/常量/Payload/展示映射）、DTO → `Dto/CrossMatch`、领域服务 → `ServiceCore/MultiTenant/CrossMatch`、AdminV2 应用服务 → `Application/CrossMatch`、控制器已在 `Controllers/Platform|Tenant`。
 
+## 跨租户撮合 V2（口径摘要）
+
+- 定稿：`plans/cross-tenant-matching-v2-final.md`；本金清算：`plans/cross-tenant-principal-wallet-clearing.md`
+- 外部撮合开关拆买单/卖单；库存跨租户枚举名字符串（不迁旧 int）
+- 站点后台不展示跨租户审单与跨租字段；仅总后台可见
+- SQL（仅两份）：`Sql/multi-tenant/2026-12-04_cross_match_v2_public.sql`、`2026-12-04_cross_match_v2_tenant.sql`（说明见同目录 `README-cross-match-v2.md`）
+
 ## 业务知识导航（深度）
 
 - 板块总览：`business-domains.md`

@@ -13,6 +13,7 @@
 | --- | --- | --- | --- |
 | 开放下单 | MerchantApi / PartnerApi + `MerchantApiService` / `PartnerOpenApiService` | 代收、代付、查单、收银台；Partner 同步取码 | 撮合、渠道、准入闸门、商户缓存 |
 | 撮合引擎 | `OrderMatchmakingServices/MatchmakingService`、`OrderMemoryStoreServices` | 代付入池、代收匹配池内代付单、再撮合 | MQ `order.matchmaking*`、审单、供应商推送 |
+| 跨租户撮合 | `ServiceCore/MultiTenant/CrossMatch/*`、AdminV2 `Application/CrossMatch` | 超时进跨池、Saga/Outbox、配置双侧开关、跨租订单/撮合池、本金+撮合费 | 公共库 Index/Outbox、租户库撮合单/代收、审单（仅总后台看跨租） |
 | 渠道适配 | `HX.Matching.Channels` + `AsyncOrderService` | 按 SupplierCode 拉代收码/推代付 | 渠道回调 → 异步查单 |
 | 审单 | `OrderMatchingReviewService`、AdminV2 平台审单、`ReviewOwner` | 一审/二审/终审、转派、AI 辅助 | 终态回调、资金入账 |
 | 资金账变 | `HxMerchantService`、`HxMerchantFundsDetailService`、租户钱包 | 余额/授信、费率、撮合服务费、佣金 | MQ 账变、CAP→ES |

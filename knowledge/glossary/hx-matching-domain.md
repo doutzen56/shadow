@@ -28,7 +28,13 @@ last_verified_at: 2026-10-26
 | 准入闸门 | 进程内快速失败限流 | 不是网关全局限流 |
 | 撮合池 Pond | Redis 中按规则分组的候选集合 | 多实例共享 |
 | 租户 Init | 开户步进直至 Ready | 未 Ready 可能拒绝解析 |
-| 撮合服务费 MatchingFee | 租户钱包侧费用 | 不同于商户手续费 |
+| 撮合服务费 MatchingFee | 租户钱包侧费用 | 不同于商户手续费；跨租户撮合默认不记 MatchingFee |
+| MatchScope | 撮合范围：`Local` 本租户 / `Cross` 跨租户 | 库列存枚举名字符串；空=未走撮合 |
+| 外部撮合开关 | 租户是否允许该侧参与跨租户 | 拆 `ExternalEnabledPayin` / `ExternalEnabledPayout` |
+| 平台挂单授权 | 总后台是否允许该租户挂买单/卖单进跨租 | `AllowHangPayin` / `AllowHangPayout` |
+| CrossMatchId | 跨租户撮合单号（公共库主键） | 可冗余到撮合单/代收单；站点后台不展示 |
+| CrossPrincipal / CrossFee | 跨租户本金清算 / 跨租户撮合费 | 与 MatchingFee、商户账三分开 |
+| 跨租户撮合群 | TG 群类型 `CrossMatching` | 无配置回落原撮合群 |
 | 商户手续费 | 代收付费率账变 | 走商户资金明细 |
 | CAP 回填 | 事务消息驱动的 ES 同步/回填 | 消费在 Quartz Worker |
 | Bloom 订单过滤器 | Redis Bloom 预判订单是否可能存在 | 假阳性可接受，假阴性需避免业务假设错误 |

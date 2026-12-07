@@ -99,6 +99,10 @@
 
 证据：`MatchmakingService.WithdrawInMatchmaking`；`HxMatchingPondConfigService.GetPondConfigListByMerchantId`；`HxMerchantSellRuleService.MatchSellRule`（`userLabel==null`）；`HxMerchantUserLabelService.DeleteUserLabel`；`MatchmakingHostedService` 失败回写；`TenantMatchingFeeRules`（Local 上 T0001 豁免；Cross 本金/CrossFee 见专章 P4）。
 
+## 2.2 超时后进跨租户撮合（V2）
+
+卖单在本租户匹配时长结束后：若平台已授权卖单、租户卖单外部开关开、金额命中卖单金额段 → 可被他租户买单撮合（`MatchScope=Cross`）；否则走渠道。跨租时长用「转抢单时长」。细则与字段见 `plans/cross-tenant-matching-v2-final.md`；本金/撮合费见 `plans/cross-tenant-principal-wallet-clearing.md`。
+
 ## 3. 撮合（池内匹配）
 
 | 环节 | 说明 | 证据 |

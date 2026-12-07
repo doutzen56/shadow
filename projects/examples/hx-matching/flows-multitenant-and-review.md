@@ -120,6 +120,20 @@
   → 日终：佣金 Outbox 汇总、漏扣补偿任务
 ```
 
+## 5.1 跨租户撮合 V2（摘要）
+
+定稿：`plans/cross-tenant-matching-v2-final.md`；本金：`plans/cross-tenant-principal-wallet-clearing.md`。
+
+| 点 | 口径 |
+| --- | --- |
+| 参与条件 | 平台授权该侧 + 租户该侧外部开关开 + 金额命中金额段 |
+| 时长 | 本租户=匹配时长；之后才允许跨租=转抢单时长 |
+| 开关 | `ExternalEnabledPayin` / `ExternalEnabledPayout`（不再用单列 ExternalEnabled） |
+| 库存枚举 | 实体 `string`，库存枚举名；不做旧 int 兼容 |
+| 审单可见性 | 站点不展示跨租户审单/字段；仅总后台 |
+| 代收冗余 | 支付分表可带 `CrossMatchId`（总后台列表/导出） |
+| 宿主 | 管理能力只动 AdminV2 + ServiceCore；默认不改 Admin.WebApi 行为 |
+
 ## 6. 改动检查清单
 
 1. 新租户是否默认平台审？是否误开自审写接口？
@@ -130,12 +144,16 @@
 6. `Enabled` 是否被误用来「跳过 Host 解析」？
 7. 代登场景是否被 `TenantSelfReviewOnly` 正确拦截？
 8. 存量渠道若仍回调旧 `/t/...` URL，是否已迁移？
+9. 跨租户改动是否误让站点后台看到跨租审单/字段？
+10. 双侧开关与字符串枚举 SQL 是否已跑公共库/租户库两份总脚本（`2026-12-04_cross_match_v2_*.sql`）？
 
 ## 7. 相关知识索引（SimpX）
 
 | 类型 | 路径 |
 | --- | --- |
 | ADR（Host 定租户） | `knowledge/decisions/2026/ADR-2026-10-20-hx-matching-host-tenant-resolve.md` |
+| ADR（Cross 不破 Local） | `knowledge/decisions/2026/ADR-2026-12-04-hx-matching-cross-not-break-local.md` |
+| 跨租户定稿 | `projects/examples/hx-matching/plans/cross-tenant-matching-v2-final.md` |
 | 术语 | `knowledge/glossary/hx-matching-domain.md` |
 | 深挖卡 | `knowledge/code-summaries/hx-matching/cards/host-tenant-resolve.md` |
 | 渠道 ACK+查单 | `knowledge/code-summaries/hx-matching/cards/channel-callback-ack-query.md` |
